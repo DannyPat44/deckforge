@@ -1,0 +1,97 @@
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import type { DeckSummary } from '../types'
+import { createDeck, deleteDeck, importNewDeck, listDecks } from '../api/client'
+import ImportModal from './ImportModal'
+import ClaudeCommandBar from './ClaudeCommandBar'
+
+export default function DeckListView() {
+  const [decks, setDecks] = useState<DeckSummary[]>([])
+  const [newName, setNewName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [showImport, setShowImport] = useState(false)
+  const navigate = useNavigate()
+
+  const load = () => {
+    listDecks()
+      .then(setDecks)
+      .catch((e) => setError(e.message))
+  }
+
+  useEffect(load, [])
+
+  const handleCreate = async () => {
+    if (!newName.trim()) return
+    try {
+      await createDeck(newName.trim())
+      setNewName('')
+      navigate(`/decks/${encodeURIComponent(newName.trim())}`)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const handleDelete = async (name: string) => {
+    if (!confirm(`Delete deck "${name}"? This can't be undone.`)) return
+    await deleteDeck(name)
+    load()
+  }
+
+  return (
+    <div className="deck-list">
+      <h1>DeckForge</h1>
+      {error && <p className="error">{error}</p>}
+
+      <div className="new-deck-form">
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+          placeholder="New deck name…"
+        />
+        <button onClick={handleCreate}>New Deck</button>
+        <button onClick={() => setShowImport(true)}>Import Deck</button>
+      </div>
+
+      <ClaudeCommandBar onDone={load} placeholder='Ask Claude — e.g. "build me a mono-red aggro deck"' />
+
+      {showImport && (
+        <ImportModal
+          title="Import a deck"
+          showNameField
+          onClose={() => setShowImport(false)}
+          onSubmit={async ({ name, text }) => {
+            const deck = await importNewDeck(name!, text)
+            navigate(`/decks/${encodeURIComponent(deck.name)}`)
+          }}
+        />
+      )}
+
+      <div className="deck-rows">
+        {decks.length === 0 && <p className="empty-hint">No decks yet — create one above.</p>}
+        {decks.map((d) => (
+          <div key={d.name} className="deck-row" onClick={() => navigate(`/decks/${encodeURIComponent(d.name)}`)}>
+            <div>
+              <strong>{d.name}</strong>
+              {d.theme && <span className="deck-theme"> — {d.theme}</span>}
+            </div>
+            <div className="deck-row-right">
+              <span>
+                {d.main_count} main / {d.side_count} side
+              </span>
+              <button
+                className="card-remove"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleDelete(d.name)
+                }}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

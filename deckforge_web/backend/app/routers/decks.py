@@ -1,0 +1,176 @@
+import sys
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import PlainTextResponse
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from deckforge_shared.storage import (
+    DECKS_DIR,
+    _deck_path,
+    _load_deck_raw,
+    _save_deck_raw,
+)
+from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text
+
+from .. import cache
+from ..schemas import (
+    DeckOut,
+    DeckSummary,
+    DeckCreateIn,
+    DeckSaveIn,
+    DeckLineOut,
+    DeckImportCreateIn,
+    DeckImportReplaceIn,
+)
+
+router = APIRouter()
+
+
+def _card_names(deck: dict) -> list[str]:
+    return [c["name"] for c in deck.get("main", []) + deck.get("side", [])]
+
+
+def _to_lines(entries: list, cards_by_key: dict) -> list[DeckLineOut]:
+    lines = []
+    for c in entries:
+        card = cards_by_key.get(c["name"].strip().lower())
+        lines.append(DeckLineOut(name=c["name"], qty=c["qty"], tags=c.get("tags"), card=card))
+    return lines
+
+
+@router.get("/decks", response_model=list[DeckSummary])
+def list_decks():
+    out = []
+    for path in sorted(DECKS_DIR.glob("*.json")):
+        d = _load_deck_raw(path.stem)
+        out.append(
+            DeckSummary(
+                name=d.get("name", path.stem),
+                theme=d.get("theme", ""),
+                main_count=sum(c["qty"] for c in d.get("main", [])),
+                side_count=sum(c["qty"] for c in d.get("side", [])),
+            )
+        )
+    return out
+
+
+@router.post("/decks", response_model=DeckOut, status_code=201)
+def create_deck(payload: DeckCreateIn):
+    if _deck_path(payload.name).exists():
+        raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
+    deck = {"name": payload.name, "main": [], "side": [], "theme": payload.theme or ""}
+    _save_deck_raw(payload.name, deck)
+    return DeckOut(name=payload.name, theme=deck["theme"], main=[], side=[])
+
+
+@router.get("/decks/{name}", response_model=DeckOut)
+def get_deck(name: str):
+    try:
+        deck = _load_deck_raw(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+    cards_by_key = cache.get_cards_bulk(_card_names(deck))
+    return DeckOut(
+        name=deck.get("name", name),
+        theme=deck.get("theme", ""),
+        main=_to_lines(deck.get("main", []), cards_by_key),
+        side=_to_lines(deck.get("side", []), cards_by_key),
+    )
+
+
+@router.put("/decks/{name}", response_model=DeckSummary)
+def save_deck(name: str, payload: DeckSaveIn):
+    deck = {
+        "name": name,
+        "main": [c.model_dump(exclude_none=True) for c in payload.main],
+        "side": [c.model_dump(exclude_none=True) for c in payload.side],
+        "theme": payload.theme,
+    }
+    _save_deck_raw(name, deck)
+    return DeckSummary(
+        name=name,
+        theme=deck["theme"],
+        main_count=sum(c["qty"] for c in deck["main"]),
+        side_count=sum(c["qty"] for c in deck["side"]),
+    )
+
+
+@router.delete("/decks/{name}")
+def delete_deck(name: str):
+    path = _deck_path(name)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+    path.unlink()
+    return {"deleted": name}
+
+
+@router.post("/decks/{name}/refresh", response_model=DeckOut)
+def refresh_deck(name: str):
+    try:
+        deck = _load_deck_raw(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+    cache.refresh_cards(_card_names(deck))
+    cards_by_key = cache.get_cards_bulk(_card_names(deck))
+    return DeckOut(
+        name=deck.get("name", name),
+        theme=deck.get("theme", ""),
+        main=_to_lines(deck.get("main", []), cards_by_key),
+        side=_to_lines(deck.get("side", []), cards_by_key),
+    )
+
+
+@router.post("/decks/import", response_model=DeckOut, status_code=201)
+def import_new_deck(payload: DeckImportCreateIn):
+    """Creates a new deck from a pasted Arena/Moxfield/MTGO decklist export."""
+    if _deck_path(payload.name).exists():
+        raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
+    parsed = parse_decklist_text(payload.text)
+    deck = {"name": payload.name, "main": parsed["main"], "side": parsed["side"], "theme": ""}
+    _save_deck_raw(payload.name, deck)
+    cards_by_key = cache.get_cards_bulk(_card_names(deck))
+    return DeckOut(
+        name=payload.name,
+        theme="",
+        main=_to_lines(deck["main"], cards_by_key),
+        side=_to_lines(deck["side"], cards_by_key),
+    )
+
+
+@router.put("/decks/{name}/import", response_model=DeckOut)
+def import_replace_deck(name: str, payload: DeckImportReplaceIn):
+    """Replaces an existing deck's main/side from a pasted decklist export, keeping its theme."""
+    try:
+        existing = _load_deck_raw(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+    parsed = parse_decklist_text(payload.text)
+    deck = {
+        "name": name,
+        "main": parsed["main"],
+        "side": parsed["side"],
+        "theme": existing.get("theme", ""),
+    }
+    _save_deck_raw(name, deck)
+    cards_by_key = cache.get_cards_bulk(_card_names(deck))
+    return DeckOut(
+        name=name,
+        theme=deck["theme"],
+        main=_to_lines(deck["main"], cards_by_key),
+        side=_to_lines(deck["side"], cards_by_key),
+    )
+
+
+@router.get("/decks/{name}/export")
+def export_deck(name: str):
+    try:
+        deck = _load_deck_raw(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+    text = deck_to_arena_text(deck)
+    safe_filename = "".join(c if c.isalnum() or c in "_-" else "_" for c in name)
+    return PlainTextResponse(
+        text,
+        headers={"Content-Disposition": f'attachment; filename="{safe_filename}.txt"'},
+    )

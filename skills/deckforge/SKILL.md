@@ -1,0 +1,123 @@
+---
+name: deckforge
+description: Use this skill for any Magic: the Gathering deck-building task — searching for cards, importing/exporting decks (Arena, Moxfield), managing a local deck box, tagging cards by deck theme, or building a purchase list against a collection. Triggers on mentions of MTG decks, Scryfall queries, Moxfield, Arena decklists, or "what do I need to buy for this deck."
+---
+
+# DeckForge
+
+DeckForge pairs this skill with the `deckforge` MCP server. The server only
+does data access and storage (Scryfall, Moxfield, local files) — all
+reasoning (translating language into queries, deciding tags, picking cards)
+is your job as the agent. Use the tools as building blocks.
+
+## Natural-language card search
+
+When the person describes a card in plain language, translate it into
+Scryfall query syntax yourself, then call `scryfall_search`. Common syntax:
+
+| Concept | Syntax |
+|---|---|
+| Color | `c:g` (green), `c:wu` (Azorius, exactly), `id<=wu` (fits in this color identity) |
+| Type | `t:creature`, `t:instant`, `t:legendary` |
+| Mana value | `cmc<=3`, `cmc>=6` |
+| Power/toughness | `pow>=4`, `tou<=2` |
+| Text | `o:"draw a card"`, `o:sacrifice` |
+| Rarity | `r:mythic`, `r:common` |
+| Format legality | `f:commander`, `f:modern` |
+| Keyword | `is:commander`, `is:reprint`, `kw:flying` |
+
+Combine terms with spaces (AND by default), e.g. a request for "cheap green
+ramp creatures with power 4 or more" becomes `c:g t:creature cmc<=3 pow>=4
+o:ramp` — adjust based on what the person actually means; ramp isn't always
+a literal oracle-text match, so consider `o:"search your library"` too.
+
+If a search returns nothing, loosen constraints one at a time rather than
+giving up — report back what you tried.
+
+## Importing a deck
+
+Three ways in, pick based on what the person gives you:
+
+- **Moxfield URL or deck ID** → `moxfield_fetch_deck`. If it fails (Moxfield
+  occasionally rate-limits or changes response shape), ask the person to
+  paste the deck's text export instead and fall through to the next option.
+- **Pasted decklist text** (Arena export, Moxfield text/MTGO export, or a
+  plain "qty name" list) → `import_decklist`. This one parser handles all
+  three formats, including set codes like `(MKC) 4` and foil markers `*F*`.
+- **Building from scratch** → accumulate cards via `scryfall_search` /
+  `scryfall_card`, then call `deck_save` once with the full list.
+
+Always give the deck a clear `save_as` name when importing — ask if it's
+ambiguous rather than guessing at something the person will need to
+remember later.
+
+## Tagging by theme
+
+`deck_save` accepts a `tags` array on each card, but nothing computes those
+tags for you — that's the point where your judgment matters. Workflow:
+
+1. If the deck doesn't have a stated theme, `deck_get` it and infer one from
+   the cards (commander identity, dominant colors, repeated mechanics).
+2. Assign each card 1–3 short lowercase functional tags relative to that
+   theme. Use a consistent, compact vocabulary rather than inventing a new
+   tag per card — reach for: `ramp`, `removal`, `wincon`, `protection`,
+   `card-draw`, `sac-outlet`, `tutor`, `land`, `combo-piece`,
+   `synergy-payoff`, `interaction`, `recursion`. Add a new tag only when
+   none of these fit.
+3. Call `deck_save` with the same mainboard/sideboard but each card's
+   `tags` filled in, and set `theme` if it wasn't already set.
+
+Don't tag lands as anything other than `land` unless a land does something
+thematically relevant (e.g. a utility land that's the deck's payoff).
+
+## Purchase lists
+
+`purchase_list` needs both a saved deck and an imported collection. There
+can be more than one stored collection — the person's own is
+`collection_name="default"` unless they say otherwise. Check
+`collection_list` if you're unsure what's already stored before asking them
+to re-paste something.
+
+When someone else's collection comes into play (e.g. "build an order list
+for my friend"), import it under a distinct, human-readable name —
+`friend_alex`, not `default` — via `collection_import_csv(csv_text,
+collection_name="friend_alex")`, then pass that same name into
+`purchase_list`. Never import a second collection as `"default"`; that
+silently overwrites the person's own collection, which is almost never
+what they want. If it's ambiguous whose collection a pasted CSV belongs to,
+ask rather than guess.
+
+If `collection_get` for the relevant name comes back empty, ask the person
+to paste that collection's Moxfield CSV export and import it first — don't
+silently report "need everything."
+
+Cards are matched by name only (front face for split/MDFC cards), not by
+printing — owning any copy of Sol Ring covers the Sol Ring a deck needs,
+regardless of set or foiling. Mention the estimated cost is USD market
+price from Scryfall and can swing, not a quote.
+
+## Buying: friend's collection + TCGPlayer
+
+When the workflow is "check my collection, then a friend's, then buy the
+rest," use `purchase_plan` instead of chaining `purchase_list` calls by
+hand — it does the three-way split (own / from_friend / to_buy) in one
+call and already returns a `tcgplayer_paste` field formatted for
+TCGPlayer's Mass Entry tool. Don't hand-roll the mass-entry text yourself;
+if you need to reformat a list that didn't come from `purchase_plan`, use
+`format_tcgplayer_mass_entry`.
+
+Never attempt to place an order, add items to a cart, or otherwise act on
+TCGPlayer on the person's behalf unless a real TCGPlayer connector is
+present and they've explicitly chosen to use it for that purpose — this
+skill only produces the paste-ready list. Say so plainly rather than
+implying the purchase happens automatically. Point out that TCGPlayer's own
+Mass Entry optimizer (not this tool) is what picks the lowest-cost,
+fewest-seller combination — this skill's job ends at handing over a clean
+list.
+
+## Exporting
+
+`deck_export_arena` produces Arena-format text. This same text also pastes
+directly into Moxfield's deck importer — there's no separate Moxfield
+export needed. Offer to copy/format it, don't just dump raw text with no
+context on what to do with it.

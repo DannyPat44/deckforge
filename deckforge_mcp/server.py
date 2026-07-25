@@ -1,0 +1,457 @@
+"""
+DeckForge MCP Server
+---------------------
+Exposes Magic: the Gathering deck-building tools to Claude via MCP:
+  - Scryfall card search / lookup
+  - Moxfield deck import (live API, or pasted text export)
+  - Arena / MTGO text import + export
+  - Local deck storage (JSON files under ~/.deckforge)
+  - Collection import (Moxfield CSV export) + purchase-list diffing
+
+Design principle: this server only handles DATA ACCESS AND STORAGE.
+Reasoning tasks (translating natural language into a Scryfall query,
+tagging cards by theme, deciding what to import) are left to Claude,
+which calls these tools as building blocks.
+"""
+
+import csv
+import io
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Optional
+
+import requests
+from mcp.server.fastmcp import FastMCP
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from deckforge_shared.storage import (
+    DATA_DIR,
+    DECKS_DIR,
+    COLLECTIONS_DIR,
+    DEFAULT_COLLECTION,
+    _deck_path,
+    _load_deck_raw,
+    _save_deck_raw,
+    _collection_path,
+    _load_collection,
+    _save_collection,
+)
+from deckforge_shared.scryfall_common import SCRYFALL_BASE, REQUEST_HEADERS, _simplify_card
+from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text, _primary_face
+
+mcp = FastMCP("deckforge")
+
+
+# ---------------------------------------------------------------------
+# Scryfall
+# ---------------------------------------------------------------------
+@mcp.tool()
+def scryfall_search(query: str, max_results: int = 20) -> dict:
+    """
+    Search Scryfall using Scryfall's query syntax (e.g. "c:g t:creature cmc<=3 pow>=4").
+    Translating a natural-language request into this syntax is the caller's job.
+    Returns up to max_results simplified card objects (name, mana cost, oracle text,
+    type, price, image URL, etc).
+    """
+    res = requests.get(f"{SCRYFALL_BASE}/cards/search", params={"q": query}, headers=REQUEST_HEADERS)
+    if res.status_code == 404:
+        return {"count": 0, "cards": []}
+    res.raise_for_status()
+    data = res.json()
+    cards = [_simplify_card(c) for c in data.get("data", [])[:max_results]]
+    return {"count": data.get("total_cards", len(cards)), "cards": cards}
+
+
+@mcp.tool()
+def scryfall_card(name: str) -> dict:
+    """Look up a single card by (fuzzy) name and return full detail including oracle text, price, and image URL."""
+    res = requests.get(f"{SCRYFALL_BASE}/cards/named", params={"fuzzy": name}, headers=REQUEST_HEADERS)
+    if res.status_code == 404:
+        return {"error": f"No card found matching '{name}'."}
+    res.raise_for_status()
+    return _simplify_card(res.json())
+
+
+def _scryfall_collection(names: list) -> dict:
+    """Batched lookup of many cards by exact name. Returns {lowercase_name: simplified_card}."""
+    out = {}
+    unique = list({n for n in names if n})
+    for i in range(0, len(unique), 75):
+        batch = unique[i : i + 75]
+        res = requests.post(
+            f"{SCRYFALL_BASE}/cards/collection",
+            json={"identifiers": [{"name": n} for n in batch]},
+            headers=REQUEST_HEADERS,
+        )
+        if res.ok:
+            for c in res.json().get("data", []):
+                out[c["name"].lower()] = _simplify_card(c)
+    return out
+
+
+# ---------------------------------------------------------------------
+# Moxfield
+# ---------------------------------------------------------------------
+@mcp.tool()
+def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
+    """
+    Fetches a public deck directly from Moxfield's API by URL or deck ID.
+    If it succeeds, returns {"main": [...], "side": [...], "name": ...}.
+    If save_as is given, also saves it as a local deck under that name.
+    If Moxfield is unreachable, raises an error — fall back to pasting the
+    deck's text export into import_decklist instead.
+    """
+    deck_id = url_or_id.strip().rstrip("/").split("/")[-1]
+    res = requests.get(f"https://api2.moxfield.com/v2/decks/all/{deck_id}", timeout=15, headers=REQUEST_HEADERS)
+    res.raise_for_status()
+    data = res.json()
+
+    def to_list(board):
+        out = []
+        for entry in (board or {}).values():
+            card = entry.get("card", {})
+            out.append({"name": card.get("name"), "qty": entry.get("quantity", 1)})
+        return out
+
+    main = to_list(data.get("mainboard"))
+    side = to_list(data.get("sideboard"))
+    result = {"name": data.get("name", "Moxfield Import"), "main": main, "side": side}
+    if save_as:
+        _save_deck_raw(save_as, {"main": main, "side": side, "theme": "", "name": save_as})
+    return result
+
+
+@mcp.tool()
+def import_decklist(text: str, save_as: str) -> dict:
+    """
+    Parses a pasted decklist and saves it as a local deck. Accepts Arena export
+    format, Moxfield text/MTGO export format ("1 Card Name (SET) 123 *F*"), or a
+    plain "qty name" list — with or without Deck/Sideboard headers.
+    """
+    parsed = parse_decklist_text(text)
+    _save_deck_raw(save_as, {**parsed, "theme": "", "name": save_as})
+    return {"name": save_as, "main_count": sum(c["qty"] for c in parsed["main"]),
+            "side_count": sum(c["qty"] for c in parsed["side"])}
+
+
+# ---------------------------------------------------------------------
+# Deck management
+# ---------------------------------------------------------------------
+@mcp.tool()
+def deck_list() -> list:
+    """Lists all locally saved decks with their name, theme, and mainboard card count."""
+    out = []
+    for path in sorted(DECKS_DIR.glob("*.json")):
+        d = json.loads(path.read_text())
+        out.append({
+            "name": d.get("name", path.stem),
+            "theme": d.get("theme", ""),
+            "main_count": sum(c["qty"] for c in d.get("main", [])),
+        })
+    return out
+
+
+@mcp.tool()
+def deck_get(name: str) -> dict:
+    """Returns the full saved deck: mainboard, sideboard, theme, and any per-card tags."""
+    return _load_deck_raw(name)
+
+
+@mcp.tool()
+def deck_save(name: str, mainboard: list, sideboard: Optional[list] = None, theme: Optional[str] = None) -> dict:
+    """
+    Creates or overwrites a deck. mainboard/sideboard are lists of
+    {"name": str, "qty": int, "tags": [str, ...] (optional)}.
+    Use this to save a newly built deck, or to write back per-card tags
+    after deciding on a deck's theme (put tags in each card's "tags" list).
+    """
+    existing = {}
+    try:
+        existing = _load_deck_raw(name)
+    except FileNotFoundError:
+        pass
+    deck = {
+        "name": name,
+        "main": mainboard,
+        "side": sideboard if sideboard is not None else existing.get("side", []),
+        "theme": theme if theme is not None else existing.get("theme", ""),
+    }
+    _save_deck_raw(name, deck)
+    return {"saved": name, "main_count": sum(c["qty"] for c in deck["main"])}
+
+
+@mcp.tool()
+def deck_delete(name: str) -> dict:
+    """Deletes a saved deck permanently."""
+    path = _deck_path(name)
+    if path.exists():
+        path.unlink()
+        return {"deleted": name}
+    return {"error": f"No deck named '{name}'."}
+
+
+@mcp.tool()
+def deck_export_arena(name: str) -> str:
+    """Exports a saved deck as Arena-format text, ready to paste into MTG Arena's import box or Moxfield's deck importer."""
+    deck = _load_deck_raw(name)
+    return deck_to_arena_text(deck)
+
+
+# ---------------------------------------------------------------------
+# Collection
+# ---------------------------------------------------------------------
+@mcp.tool()
+def collection_import_csv(csv_text: str, collection_name: str = DEFAULT_COLLECTION) -> dict:
+    """
+    Imports a Moxfield collection CSV export (columns include Count, Name, Edition,
+    Foil, ...). Sums quantities across different printings of the same card name
+    and saves it under collection_name (defaults to "default" — your own collection).
+    Use a distinct name (e.g. "friend_alex") to store someone else's collection
+    without touching your own. Replaces any existing collection with that name.
+    """
+    reader = csv.DictReader(io.StringIO(csv_text))
+    totals = {}
+    printings = {}
+    for row in reader:
+        name = row.get("Name", "").strip()
+        if not name:
+            continue
+        try:
+            qty = int(row.get("Count", "1") or "1")
+        except ValueError:
+            qty = 1
+        key = _primary_face(name).lower()
+        totals[key] = totals.get(key, 0) + qty
+        printings.setdefault(key, {"name": _primary_face(name), "sets": []})
+        printings[key]["sets"].append({
+            "set": row.get("Edition", ""),
+            "qty": qty,
+            "foil": bool(row.get("Foil", "")),
+            "condition": row.get("Condition", ""),
+        })
+
+    entries = [
+        {"name": printings[k]["name"], "qty": total, "printings": printings[k]["sets"]}
+        for k, total in totals.items()
+    ]
+    _save_collection(entries, collection_name)
+    return {"collection": collection_name, "unique_cards": len(entries), "total_copies": sum(e["qty"] for e in entries)}
+
+
+@mcp.tool()
+def collection_get(collection_name: str = DEFAULT_COLLECTION) -> list:
+    """Returns a stored collection (by name; defaults to your own) as a list of {name, qty, printings}."""
+    return _load_collection(collection_name)
+
+
+@mcp.tool()
+def collection_list() -> list:
+    """Lists all stored collection names (e.g. your own plus any friends' collections you've imported) with unique-card and total-copy counts."""
+    out = []
+    for path in sorted(COLLECTIONS_DIR.glob("*.json")):
+        entries = json.loads(path.read_text())
+        out.append({
+            "collection": path.stem,
+            "unique_cards": len(entries),
+            "total_copies": sum(e.get("qty", 0) for e in entries),
+        })
+    return out
+
+
+@mcp.tool()
+def collection_delete(collection_name: str) -> dict:
+    """Deletes a stored collection by name. Use with care — this can't be undone."""
+    path = _collection_path(collection_name)
+    if path.exists():
+        path.unlink()
+        return {"deleted": collection_name}
+    return {"error": f"No collection named '{collection_name}'."}
+
+
+# ---------------------------------------------------------------------
+# Purchase list
+# ---------------------------------------------------------------------
+@mcp.tool()
+def purchase_list(deck_name: str, collection_name: str = DEFAULT_COLLECTION, include_prices: bool = True) -> dict:
+    """
+    Compares a saved deck's mainboard + sideboard against a stored collection
+    (defaults to your own; pass a different collection_name to build a list
+    for someone else, e.g. a friend's imported collection) and returns cards
+    still needed, with quantities owned vs needed. If include_prices is true,
+    fetches current USD prices from Scryfall and totals the estimated cost.
+    """
+    deck = _load_deck_raw(deck_name)
+    needed = {}
+    for c in deck.get("main", []) + deck.get("side", []):
+        key = _primary_face(c["name"]).lower()
+        needed[key] = needed.get(key, {"name": _primary_face(c["name"]), "qty": 0})
+        needed[key]["qty"] += c["qty"]
+
+    have = {_primary_face(e["name"]).lower(): e["qty"] for e in _load_collection(collection_name)}
+
+    missing = []
+    for key, info in needed.items():
+        owned = have.get(key, 0)
+        gap = info["qty"] - owned
+        if gap > 0:
+            missing.append({"name": info["name"], "need": gap, "owned": owned, "deck_qty": info["qty"]})
+
+    total_cost = None
+    if include_prices and missing:
+        priced = _scryfall_collection([m["name"] for m in missing])
+        total_cost = 0.0
+        for m in missing:
+            card = priced.get(m["name"].lower())
+            price = float(card["price_usd"]) if card and card.get("price_usd") else None
+            m["price_usd"] = price
+            if price:
+                total_cost += price * m["need"]
+        total_cost = round(total_cost, 2)
+
+    return {
+        "deck": deck_name,
+        "collection": collection_name,
+        "missing_count": len(missing),
+        "missing": sorted(missing, key=lambda m: -m["need"]),
+        "estimated_total_usd": total_cost,
+    }
+
+
+@mcp.tool()
+def purchase_plan(deck_name: str, my_collection: str = DEFAULT_COLLECTION, friend_collection: Optional[str] = None, include_prices: bool = True) -> dict:
+    """
+    Full purchasing workflow for a deck in one call. Compares the deck against
+    your own collection (my_collection) and, if given, a friend's collection
+    (friend_collection — the name you imported it under). Splits the gap into:
+      - "own": cards you already have, nothing needed
+      - "from_friend": cards you don't own but the friend does — buy from them
+      - "to_buy": cards neither of you own — needs to be purchased elsewhere
+    Also returns "tcgplayer_paste": the to_buy list pre-formatted for
+    TCGPlayer's Mass Entry tool (one "qty Name" per line), ready to paste in
+    so TCGPlayer's own pricing optimizer can pick the lowest-cost/fewest-seller
+    combination. Does not place any order — purchasing is always a manual step
+    the person does themselves.
+    """
+    deck = _load_deck_raw(deck_name)
+    needed = {}
+    for c in deck.get("main", []) + deck.get("side", []):
+        key = _primary_face(c["name"]).lower()
+        needed[key] = needed.get(key, {"name": _primary_face(c["name"]), "qty": 0})
+        needed[key]["qty"] += c["qty"]
+
+    have_mine = {_primary_face(e["name"]).lower(): e["qty"] for e in _load_collection(my_collection)}
+    have_friend = {}
+    if friend_collection:
+        have_friend = {_primary_face(e["name"]).lower(): e["qty"] for e in _load_collection(friend_collection)}
+
+    from_friend, to_buy = [], []
+    for key, info in needed.items():
+        owned = have_mine.get(key, 0)
+        gap = info["qty"] - owned
+        if gap <= 0:
+            continue
+        friend_has = have_friend.get(key, 0)
+        take_from_friend = min(gap, friend_has)
+        still_short = gap - take_from_friend
+        if take_from_friend > 0:
+            from_friend.append({"name": info["name"], "qty": take_from_friend})
+        if still_short > 0:
+            to_buy.append({"name": info["name"], "qty": still_short})
+
+    if include_prices and to_buy:
+        priced = _scryfall_collection([m["name"] for m in to_buy])
+        total_cost = 0.0
+        for m in to_buy:
+            card = priced.get(m["name"].lower())
+            price = float(card["price_usd"]) if card and card.get("price_usd") else None
+            m["price_usd"] = price
+            if price:
+                total_cost += price * m["qty"]
+        estimated_total_usd = round(total_cost, 2)
+    else:
+        estimated_total_usd = None
+
+    tcgplayer_paste = "\n".join(f"{m['qty']} {m['name']}" for m in to_buy)
+
+    return {
+        "deck": deck_name,
+        "from_friend": sorted(from_friend, key=lambda m: m["name"]),
+        "to_buy": sorted(to_buy, key=lambda m: -m["qty"]),
+        "estimated_total_usd": estimated_total_usd,
+        "tcgplayer_paste": tcgplayer_paste,
+    }
+
+
+@mcp.tool()
+def format_tcgplayer_mass_entry(cards: list) -> str:
+    """
+    Formats a list of {"name": str, "qty": int} into TCGPlayer's Mass Entry
+    paste format ("qty Name" per line), ready to paste into TCGPlayer's Mass
+    Entry / buylist tool so its own pricing optimizer can find the lowest
+    total cost across the fewest sellers.
+    """
+    return "\n".join(f"{c['qty']} {c['name']}" for c in cards)
+
+
+# ---------------------------------------------------------------------
+# Web GUI
+# ---------------------------------------------------------------------
+WEB_BACKEND_DIR = Path(__file__).resolve().parent.parent / "deckforge_web" / "backend"
+WEB_BACKEND_VENV_PYTHON = WEB_BACKEND_DIR / "venv" / "bin" / "python3"
+WEB_GUI_HOST = "127.0.0.1"
+WEB_GUI_PORT = 8420
+WEB_GUI_URL = f"http://{WEB_GUI_HOST}:{WEB_GUI_PORT}"
+WEB_GUI_LOG = DATA_DIR / "web_gui.log"
+
+
+def _web_gui_healthy() -> bool:
+    try:
+        res = requests.get(f"{WEB_GUI_URL}/api/health", timeout=1)
+        return res.ok
+    except requests.RequestException:
+        return False
+
+
+@mcp.tool()
+def open_web_gui() -> dict:
+    """
+    Opens the DeckForge web GUI in the default browser. Starts the local
+    FastAPI backend first if it isn't already running (it keeps running in
+    the background afterward, independent of this MCP server process).
+    """
+    started_backend = False
+    if not _web_gui_healthy():
+        if not WEB_BACKEND_VENV_PYTHON.exists():
+            return {
+                "error": (
+                    f"Web GUI backend venv not found at {WEB_BACKEND_VENV_PYTHON}. "
+                    "It needs to be set up first (venv + pip install -r requirements.txt)."
+                )
+            }
+        with open(WEB_GUI_LOG, "a") as log:
+            subprocess.Popen(
+                [str(WEB_BACKEND_VENV_PYTHON), "-m", "uvicorn", "app.main:app",
+                 "--host", WEB_GUI_HOST, "--port", str(WEB_GUI_PORT)],
+                cwd=str(WEB_BACKEND_DIR),
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        started_backend = True
+        for _ in range(30):
+            if _web_gui_healthy():
+                break
+            time.sleep(0.5)
+        else:
+            return {"error": f"Backend didn't come up in time. Check {WEB_GUI_LOG} for details."}
+
+    subprocess.run(["open", WEB_GUI_URL])
+    return {"url": WEB_GUI_URL, "started_backend": started_backend}
+
+
+if __name__ == "__main__":
+    mcp.run()
