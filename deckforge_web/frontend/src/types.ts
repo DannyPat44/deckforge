@@ -1,0 +1,60 @@
+export interface Card {
+  name_key: string
+  scryfall_id: string | null
+  name: string
+  mana_cost: string | null
+  cmc: number | null
+  type_line: string | null
+  oracle_text: string | null
+  colors: string[] | null
+  color_identity: string[] | null
+  power: string | null
+  toughness: string | null
+  rarity: string | null
+  set: string | null
+  set_name: string | null
+  collector_number: string | null
+  price_usd: string | null
+  price_usd_foil: string | null
+  scryfall_uri: string | null
+  fetched_at: string
+  price_updated_at: string
+  image_url: string | null
+}
+
+export interface DeckCard {
+  name: string
+  qty: number
+  tags?: string[]
+}
+
+export interface DeckLine {
+  name: string
+  qty: number
+  tags?: string[]
+  card: Card | null
+}
+
+export interface Deck {
+  name: string
+  theme: string
+  main: DeckLine[]
+  side: DeckLine[]
+}
+
+export interface DeckSummary {
+  name: string
+  theme: string
+  main_count: number
+  side_count: number
+}
+
+export type BoardName = 'main' | 'side'
+
+export interface ClaudeCommandResult {
+  result: string
+  session_id?: string | null
+  cost_usd?: number | null
+  duration_ms?: number | null
+  is_error: boolean
+}

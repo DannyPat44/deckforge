@@ -1,0 +1,14 @@
+# Unrelated project that happens to live alongside this one in Downloads
+sample-claude-code-multi-model/
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Node / frontend build
+node_modules/
+deckforge_web/backend/static/
+
+# OS
+.DS_Store
