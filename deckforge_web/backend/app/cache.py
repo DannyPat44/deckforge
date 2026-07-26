@@ -17,9 +17,10 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from deckforge_shared.scryfall_common import SCRYFALL_BASE, REQUEST_HEADERS, _simplify_card
 
-from .db import get_conn, IMAGES_DIR
+from .db import get_conn, IMAGES_DIR, SYMBOLS_DIR
 
 SAFE_RE = re.compile(r"[^a-zA-Z0-9_\-]+")
+HTTP_TIMEOUT = 15
 
 
 def _now() -> str:
@@ -52,7 +53,7 @@ def _download_image(name_key: str, url: str) -> str | None:
     if dest.exists():
         return filename
     try:
-        res = requests.get(url, headers=REQUEST_HEADERS, timeout=15)
+        res = requests.get(url, headers=REQUEST_HEADERS, timeout=HTTP_TIMEOUT)
         res.raise_for_status()
         dest.write_bytes(res.content)
         return filename
@@ -128,19 +129,27 @@ def get_card_cached(name: str) -> dict | None:
         return _row_to_card_out(row)
 
     res = requests.get(
-        f"{SCRYFALL_BASE}/cards/named", params={"fuzzy": name}, headers=REQUEST_HEADERS
+        f"{SCRYFALL_BASE}/cards/named",
+        params={"fuzzy": name},
+        headers=REQUEST_HEADERS,
+        timeout=HTTP_TIMEOUT,
     )
     if res.status_code == 404:
         return None
     res.raise_for_status()
-    simplified = _simplify_card(res.json())
-    simplified["scryfall_id"] = res.json().get("id")
+    data = res.json()
+    simplified = _simplify_card(data)
+    simplified["scryfall_id"] = data.get("id")
     return _upsert_card(simplified)
 
 
 def get_cards_bulk(names: list[str]) -> dict:
     """Returns {name_key: card} for every resolvable name, cache-first + batched Scryfall fallback."""
-    unique = list({_name_key(n) for n in names if n})
+    name_by_key: dict[str, str] = {}
+    for n in names:
+        if n:
+            name_by_key.setdefault(_name_key(n), n)
+    unique = list(name_by_key.keys())
     if not unique:
         return {}
 
@@ -155,17 +164,49 @@ def get_cards_bulk(names: list[str]) -> dict:
 
     for i in range(0, len(missing), 75):
         batch = missing[i : i + 75]
-        res = requests.post(
-            f"{SCRYFALL_BASE}/cards/collection",
-            json={"identifiers": [{"name": n} for n in batch]},
-            headers=REQUEST_HEADERS,
-        )
-        if res.ok:
-            for c in res.json().get("data", []):
-                simplified = _simplify_card(c)
-                simplified["scryfall_id"] = c.get("id")
-                card = _upsert_card(simplified)
-                out[card["name_key"]] = card
+        try:
+            res = requests.post(
+                f"{SCRYFALL_BASE}/cards/collection",
+                json={"identifiers": [{"name": name_by_key[n]} for n in batch]},
+                headers=REQUEST_HEADERS,
+                timeout=HTTP_TIMEOUT,
+            )
+            if res.ok:
+                for c in res.json().get("data", []):
+                    simplified = _simplify_card(c)
+                    simplified["scryfall_id"] = c.get("id")
+                    card = _upsert_card(simplified)
+                    out[card["name_key"]] = card
+        except requests.RequestException:
+            # Batch endpoint down/slow/rate-limited -- fall through to the
+            # per-card fuzzy retry below rather than failing the whole page.
+            pass
+
+    # Exact-name batch lookup silently drops any name that doesn't match
+    # Scryfall's canonical name character-for-character (e.g. a stored deck
+    # entry with a single "/" instead of "//" on a split/transform card).
+    # Retry those individually via fuzzy lookup rather than leaving them
+    # resolved to nothing (which would show no image/type and get grouped
+    # under "Other").
+    for name_key in missing:
+        if name_key in out:
+            continue
+        try:
+            res = requests.get(
+                f"{SCRYFALL_BASE}/cards/named",
+                params={"fuzzy": name_by_key[name_key]},
+                headers=REQUEST_HEADERS,
+                timeout=HTTP_TIMEOUT,
+            )
+            if res.status_code == 404:
+                continue
+            res.raise_for_status()
+            data = res.json()
+            simplified = _simplify_card(data)
+            simplified["scryfall_id"] = data.get("id")
+            out[name_key] = _upsert_card(simplified)
+        except requests.RequestException:
+            continue
 
     return out
 
@@ -178,16 +219,20 @@ def refresh_cards(names: list[str]) -> list[dict]:
     out = []
     for i in range(0, len(unique), 75):
         batch = unique[i : i + 75]
-        res = requests.post(
-            f"{SCRYFALL_BASE}/cards/collection",
-            json={"identifiers": [{"name": n} for n in batch]},
-            headers=REQUEST_HEADERS,
-        )
-        if res.ok:
-            for c in res.json().get("data", []):
-                simplified = _simplify_card(c)
-                simplified["scryfall_id"] = c.get("id")
-                out.append(_upsert_card(simplified))
+        try:
+            res = requests.post(
+                f"{SCRYFALL_BASE}/cards/collection",
+                json={"identifiers": [{"name": n} for n in batch]},
+                headers=REQUEST_HEADERS,
+                timeout=HTTP_TIMEOUT,
+            )
+            if res.ok:
+                for c in res.json().get("data", []):
+                    simplified = _simplify_card(c)
+                    simplified["scryfall_id"] = c.get("id")
+                    out.append(_upsert_card(simplified))
+        except requests.RequestException:
+            continue
     return out
 
 
@@ -208,19 +253,67 @@ def search_cards(query: str, limit: int = 20) -> list[dict]:
         results[card["name_key"]] = card
 
     if len(results) < limit:
-        res = requests.get(
-            f"{SCRYFALL_BASE}/cards/search",
-            params={"q": q},
-            headers=REQUEST_HEADERS,
-        )
-        if res.status_code != 404:
-            res.raise_for_status()
-            data = res.json()
-            for c in data.get("data", [])[: limit - len(results)]:
-                simplified = _simplify_card(c)
-                simplified["scryfall_id"] = c.get("id")
-                name_key = _name_key(simplified["name"])
-                if name_key not in results:
-                    results[name_key] = _upsert_card(simplified)
+        try:
+            res = requests.get(
+                f"{SCRYFALL_BASE}/cards/search",
+                params={"q": q},
+                headers=REQUEST_HEADERS,
+                timeout=HTTP_TIMEOUT,
+            )
+            if res.status_code != 404:
+                res.raise_for_status()
+                data = res.json()
+                for c in data.get("data", [])[: limit - len(results)]:
+                    simplified = _simplify_card(c)
+                    simplified["scryfall_id"] = c.get("id")
+                    name_key = _name_key(simplified["name"])
+                    if name_key not in results:
+                        results[name_key] = _upsert_card(simplified)
+        except requests.RequestException:
+            pass
 
     return list(results.values())[:limit]
+
+
+def _symbol_filename(symbol: str) -> str:
+    inner = symbol.strip("{}")
+    return SAFE_RE.sub("_", inner) + ".svg"
+
+
+def ensure_mana_symbols_cached() -> dict:
+    """
+    Returns {symbol: local_filename} for every Scryfall mana/card symbol
+    (e.g. "{U}", "{4}", "{W/U}"), fetching + caching the full set from
+    Scryfall's /symbology endpoint once, on first use.
+    """
+    with get_conn() as conn:
+        rows = conn.execute("SELECT symbol, local_filename FROM mana_symbols").fetchall()
+    if rows:
+        return {r["symbol"]: r["local_filename"] for r in rows}
+
+    res = requests.get(f"{SCRYFALL_BASE}/symbology", headers=REQUEST_HEADERS, timeout=HTTP_TIMEOUT)
+    res.raise_for_status()
+    now = _now()
+    mapping = {}
+    with get_conn() as conn:
+        for s in res.json().get("data", []):
+            symbol = s["symbol"]
+            filename = _symbol_filename(symbol)
+            dest = SYMBOLS_DIR / filename
+            if not dest.exists():
+                try:
+                    img = requests.get(s["svg_uri"], headers=REQUEST_HEADERS, timeout=HTTP_TIMEOUT)
+                    img.raise_for_status()
+                    dest.write_bytes(img.content)
+                except requests.RequestException:
+                    continue
+            conn.execute(
+                """
+                INSERT INTO mana_symbols (symbol, local_filename, fetched_at) VALUES (?, ?, ?)
+                ON CONFLICT(symbol) DO UPDATE SET
+                    local_filename=excluded.local_filename, fetched_at=excluded.fetched_at
+                """,
+                (symbol, filename, now),
+            )
+            mapping[symbol] = filename
+    return mapping

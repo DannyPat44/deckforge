@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { runClaudeCommand } from '../api/client'
+import { useEffect, useRef, useState } from 'react'
+import { cancelClaudeCommand, getClaudeCommandStatus, startClaudeCommand } from '../api/client'
 
 interface Props {
   deckContext?: string
@@ -7,34 +7,79 @@ interface Props {
   placeholder?: string
 }
 
+const POLL_INTERVAL_MS = 1500
+
 export default function ClaudeCommandBar({ deckContext, onDone, placeholder }: Props) {
   const [prompt, setPrompt] = useState('')
   const [running, setRunning] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
   const [result, setResult] = useState<string | null>(null)
   const [meta, setMeta] = useState<{ cost: number | null; ms: number | null } | null>(null)
   const [isError, setIsError] = useState(false)
   const [sessionId, setSessionId] = useState<string | undefined>(undefined)
+  const jobIdRef = useRef<string | null>(null)
+  const pollTimer = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => window.clearTimeout(pollTimer.current), [])
+
+  const poll = (jobId: string) => {
+    pollTimer.current = window.setTimeout(async () => {
+      if (jobIdRef.current !== jobId) return // superseded/cancelled
+      try {
+        const status = await getClaudeCommandStatus(jobId)
+        if (status.status === 'running') {
+          setElapsed(status.elapsed_seconds ?? 0)
+          poll(jobId)
+          return
+        }
+        setResult(status.result ?? '')
+        setIsError(status.is_error)
+        setMeta({ cost: status.cost_usd ?? null, ms: status.duration_ms ?? null })
+        if (status.session_id) setSessionId(status.session_id)
+        setRunning(false)
+        jobIdRef.current = null
+        if (!status.is_error) onDone?.()
+      } catch (e) {
+        setResult((e as Error).message)
+        setIsError(true)
+        setRunning(false)
+        jobIdRef.current = null
+      }
+    }, POLL_INTERVAL_MS)
+  }
 
   const run = async () => {
     if (!prompt.trim() || running) return
     setRunning(true)
     setResult(null)
+    setElapsed(0)
     try {
       const fullPrompt = deckContext
         ? `Regarding the deck named "${deckContext}" in deckforge: ${prompt}`
         : prompt
-      const res = await runClaudeCommand(fullPrompt, sessionId)
-      setResult(res.result)
-      setIsError(res.is_error)
-      setMeta({ cost: res.cost_usd ?? null, ms: res.duration_ms ?? null })
-      if (res.session_id) setSessionId(res.session_id)
+      const { job_id } = await startClaudeCommand(fullPrompt, sessionId)
+      jobIdRef.current = job_id
       setPrompt('')
-      if (!res.is_error) onDone?.()
+      poll(job_id)
     } catch (e) {
       setResult((e as Error).message)
       setIsError(true)
-    } finally {
       setRunning(false)
+    }
+  }
+
+  const cancel = async () => {
+    const jobId = jobIdRef.current
+    if (!jobId) return
+    window.clearTimeout(pollTimer.current)
+    jobIdRef.current = null
+    setRunning(false)
+    setResult('Cancelled.')
+    setIsError(true)
+    try {
+      await cancelClaudeCommand(jobId)
+    } catch {
+      // best-effort — the backend job may already have finished
     }
   }
 
@@ -48,11 +93,20 @@ export default function ClaudeCommandBar({ deckContext, onDone, placeholder }: P
           placeholder={placeholder ?? 'Ask Claude — e.g. "add 4 Lightning Bolt to mainboard"'}
           disabled={running}
         />
-        <button onClick={run} disabled={running || !prompt.trim()}>
-          {running ? 'Running…' : 'Run'}
-        </button>
+        {running ? (
+          <button onClick={cancel}>Cancel</button>
+        ) : (
+          <button onClick={run} disabled={!prompt.trim()}>
+            Run
+          </button>
+        )}
       </div>
-      {running && <p className="claude-command-hint">Claude is working on it — this can take several seconds.</p>}
+      {running && (
+        <p className="claude-command-hint">
+          Claude is working on it — {Math.floor(elapsed)}s elapsed. Large requests (building or
+          importing a whole deck) can take a few minutes.
+        </p>
+      )}
       {result && (
         <div className={`claude-command-result ${isError ? 'error' : ''}`}>
           <p>{result}</p>

@@ -74,6 +74,7 @@ def get_deck(name: str):
     return DeckOut(
         name=deck.get("name", name),
         theme=deck.get("theme", ""),
+        commander=deck.get("commander"),
         main=_to_lines(deck.get("main", []), cards_by_key),
         side=_to_lines(deck.get("side", []), cards_by_key),
     )
@@ -86,6 +87,7 @@ def save_deck(name: str, payload: DeckSaveIn):
         "main": [c.model_dump(exclude_none=True) for c in payload.main],
         "side": [c.model_dump(exclude_none=True) for c in payload.side],
         "theme": payload.theme,
+        "commander": payload.commander,
     }
     _save_deck_raw(name, deck)
     return DeckSummary(
@@ -116,6 +118,7 @@ def refresh_deck(name: str):
     return DeckOut(
         name=deck.get("name", name),
         theme=deck.get("theme", ""),
+        commander=deck.get("commander"),
         main=_to_lines(deck.get("main", []), cards_by_key),
         side=_to_lines(deck.get("side", []), cards_by_key),
     )
@@ -151,12 +154,14 @@ def import_replace_deck(name: str, payload: DeckImportReplaceIn):
         "main": parsed["main"],
         "side": parsed["side"],
         "theme": existing.get("theme", ""),
+        "commander": existing.get("commander"),
     }
     _save_deck_raw(name, deck)
     cards_by_key = cache.get_cards_bulk(_card_names(deck))
     return DeckOut(
         name=name,
         theme=deck["theme"],
+        commander=deck.get("commander"),
         main=_to_lines(deck["main"], cards_by_key),
         side=_to_lines(deck["side"], cards_by_key),
     )

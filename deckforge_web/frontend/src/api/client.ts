@@ -1,4 +1,4 @@
-import type { Card, ClaudeCommandResult, Deck, DeckCard, DeckSummary } from '../types'
+import type { Card, ClaudeCommandStatus, Deck, DeckCard, DeckSummary } from '../types'
 
 const BASE = '/api'
 
@@ -29,7 +29,7 @@ export function getDeck(name: string): Promise<Deck> {
 
 export function saveDeck(
   name: string,
-  payload: { main: DeckCard[]; side: DeckCard[]; theme: string },
+  payload: { main: DeckCard[]; side: DeckCard[]; theme: string; commander?: string | null },
 ): Promise<DeckSummary> {
   return request(`/decks/${encodeURIComponent(name)}`, {
     method: 'PUT',
@@ -90,9 +90,22 @@ export async function exportDeckAndOpenMoxfield(name: string): Promise<void> {
   window.open(MOXFIELD_IMPORT_URL, '_blank', 'noopener')
 }
 
-export function runClaudeCommand(prompt: string, sessionId?: string): Promise<ClaudeCommandResult> {
+export async function getManaSymbols(): Promise<Record<string, string>> {
+  const data = await request<{ symbols: Record<string, string> }>('/mana-symbols')
+  return data.symbols
+}
+
+export function startClaudeCommand(prompt: string, sessionId?: string): Promise<{ job_id: string }> {
   return request('/command', {
     method: 'POST',
     body: JSON.stringify({ prompt, session_id: sessionId }),
   })
+}
+
+export function getClaudeCommandStatus(jobId: string): Promise<ClaudeCommandStatus> {
+  return request(`/command/${jobId}`)
+}
+
+export function cancelClaudeCommand(jobId: string): Promise<{ cancelled: boolean }> {
+  return request(`/command/${jobId}`, { method: 'DELETE' })
 }

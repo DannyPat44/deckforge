@@ -43,6 +43,7 @@ class DeckLineOut(BaseModel):
 class DeckOut(BaseModel):
     name: str
     theme: str = ""
+    commander: Optional[str] = None
     main: list[DeckLineOut] = []
     side: list[DeckLineOut] = []
 
@@ -63,6 +64,7 @@ class DeckSaveIn(BaseModel):
     main: list[DeckCardIn] = []
     side: list[DeckCardIn] = []
     theme: str = ""
+    commander: Optional[str] = None
 
 
 class RefreshCardsIn(BaseModel):
@@ -83,8 +85,14 @@ class ClaudeCommandIn(BaseModel):
     session_id: Optional[str] = None
 
 
-class ClaudeCommandOut(BaseModel):
-    result: str
+class ClaudeCommandStartOut(BaseModel):
+    job_id: str
+
+
+class ClaudeCommandStatusOut(BaseModel):
+    status: str  # "running" | "done" | "cancelled"
+    elapsed_seconds: Optional[float] = None
+    result: Optional[str] = None
     session_id: Optional[str] = None
     cost_usd: Optional[float] = None
     duration_ms: Optional[int] = None

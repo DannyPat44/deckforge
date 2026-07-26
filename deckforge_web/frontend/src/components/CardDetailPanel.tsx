@@ -1,4 +1,5 @@
 import type { Card } from '../types'
+import ManaCost from './ManaCost'
 
 interface Props {
   card: Card
@@ -21,7 +22,7 @@ export default function CardDetailPanel({ card, onClose }: Props) {
           <div className="modal-details">
             <h2>{card.name}</h2>
             <p className="modal-line">
-              {card.mana_cost} &middot; {card.type_line}
+              <ManaCost cost={card.mana_cost} /> &middot; {card.type_line}
             </p>
             {card.power && (
               <p className="modal-line">
