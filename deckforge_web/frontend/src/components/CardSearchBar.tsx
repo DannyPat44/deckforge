@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Card } from '../types'
 import { searchCards } from '../api/client'
+import ManaCost from './ManaCost'
 
 interface Props {
   onAdd: (card: Card) => void
@@ -57,7 +58,7 @@ export default function CardSearchBar({ onAdd, placeholder }: Props) {
                 <div className="card-thumb-placeholder small">{c.name[0]}</div>
               )}
               <span>
-                {c.name} <em>{c.mana_cost}</em>
+                {c.name} <ManaCost cost={c.mana_cost} />
               </span>
             </button>
           ))}

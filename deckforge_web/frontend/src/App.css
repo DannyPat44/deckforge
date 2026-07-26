@@ -120,28 +120,41 @@
   color: var(--text-h);
 }
 
+.sort-select {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-h);
+}
+
 .deck-columns {
   display: grid;
-  grid-template-columns: 1fr 1fr 220px;
+  grid-template-columns: 1fr 300px;
+  grid-template-areas: 'main stats' 'side stats';
   gap: 24px;
   align-items: start;
 }
 
-@media (max-width: 1000px) {
-  .deck-columns {
-    grid-template-columns: 1fr 1fr;
-  }
-  .stats-sidebar {
-    grid-column: 1 / -1;
-  }
+.deck-column-main {
+  grid-area: main;
 }
 
-@media (max-width: 800px) {
+.deck-column-side {
+  grid-area: side;
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.stats-sidebar {
+  grid-area: stats;
+}
+
+@media (max-width: 900px) {
   .deck-columns {
     grid-template-columns: 1fr;
-  }
-  .stats-sidebar {
-    grid-column: auto;
+    grid-template-areas: 'main' 'side' 'stats';
   }
 }
 
@@ -158,14 +171,14 @@
 .deck-column-rows {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   margin-top: 12px;
 }
 
 .card-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 1px;
 }
 
 .card-group-header {
@@ -334,36 +347,7 @@
   font-size: 13px;
 }
 
-/* Card row */
-.card-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  position: relative;
-}
-
-.card-thumb {
-  flex: 0 0 auto;
-  width: 44px;
-  height: 60px;
-  padding: 0;
-  border: none;
-  background: none;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.card-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 6px;
-}
-
+/* Card thumbnails (search results only — deck rows are thumbnail-free/compact) */
 .card-thumb-placeholder {
   width: 100%;
   height: 100%;
@@ -381,70 +365,150 @@
   height: 44px;
 }
 
-.card-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.card-name-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-.card-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-mana {
-  opacity: 0.7;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.card-type {
-  font-size: 13px;
-  opacity: 0.6;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-tags-input {
-  width: 100%;
-  margin-top: 4px;
-  padding: 2px 6px;
-  font-size: 12px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text);
-}
-
-.card-tags-input:hover,
-.card-tags-input:focus {
-  border-color: var(--border);
-  background: var(--bg);
-}
-
-.card-qty {
-  display: flex;
+.mana-cost {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 1px;
+  vertical-align: middle;
+}
+
+.mana-symbol {
+  width: 14px;
+  height: 14px;
   flex: 0 0 auto;
 }
 
-.card-qty button {
-  width: 24px;
-  height: 24px;
+.mana-symbol-fallback {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* Compact card row */
+.card-row-compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.card-row-compact:hover {
+  background: var(--accent-bg);
+}
+
+.row-qty {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.row-qty button {
+  width: 16px;
+  height: 16px;
+  line-height: 1;
   border-radius: 50%;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text-h);
+  font-size: 11px;
+  padding: 0;
+}
+
+.row-qty span {
+  width: 16px;
+  text-align: center;
+}
+
+.row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: none;
+  background: none;
+  color: var(--text-h);
+  font-size: 14px;
+  padding: 0;
+}
+
+.row-mana {
+  flex: 0 0 auto;
+}
+
+.row-price {
+  flex: 0 0 auto;
+  width: 48px;
+  text-align: right;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.row-tags-chip,
+.row-tags-input {
+  flex: 0 0 auto;
+  width: 110px;
+  font-size: 11px;
+}
+
+.row-tags-chip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: none;
+  background: none;
+  opacity: 0.55;
+  padding: 0;
+}
+
+.row-tags-chip:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.row-tags-input {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.card-commander-toggle {
+  flex: 0 0 auto;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  padding: 0 4px;
+  opacity: 0.25;
+}
+
+.card-commander-toggle.active {
+  color: #d4af37;
+  opacity: 1;
+}
+
+.card-row-compact:hover .card-commander-toggle {
+  opacity: 0.6;
+}
+
+.card-row-compact:hover .card-commander-toggle.active {
+  opacity: 1;
+}
+
+.card-move {
+  flex: 0 0 auto;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  padding: 0 4px;
+  opacity: 0.5;
 }
 
 .card-remove {
@@ -452,8 +516,54 @@
   border: none;
   background: none;
   color: var(--danger);
-  font-size: 18px;
+  font-size: 16px;
   padding: 0 4px;
+  opacity: 0.5;
+}
+
+.card-row-compact:hover .card-move,
+.card-row-compact:hover .card-remove {
+  opacity: 1;
+}
+
+/* Hover preview panel */
+.preview-block {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px;
+}
+
+.preview-image {
+  width: 100%;
+  border-radius: 8px;
+  display: block;
+}
+
+.preview-image-placeholder {
+  aspect-ratio: 5 / 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--bg);
+  color: var(--text);
+  opacity: 0.5;
+  font-size: 12px;
+  padding: 12px;
+}
+
+.preview-info {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.preview-price {
+  opacity: 0.7;
+  font-size: 12px;
 }
 
 /* Modal */

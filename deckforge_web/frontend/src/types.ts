@@ -38,6 +38,7 @@ export interface DeckLine {
 export interface Deck {
   name: string
   theme: string
+  commander?: string | null
   main: DeckLine[]
   side: DeckLine[]
 }
@@ -51,8 +52,10 @@ export interface DeckSummary {
 
 export type BoardName = 'main' | 'side'
 
-export interface ClaudeCommandResult {
-  result: string
+export interface ClaudeCommandStatus {
+  status: 'running' | 'done' | 'cancelled'
+  elapsed_seconds?: number | null
+  result?: string | null
   session_id?: string | null
   cost_usd?: number | null
   duration_ms?: number | null

@@ -1,11 +1,13 @@
-import type { DeckLine } from '../types'
+import type { Card, DeckLine } from '../types'
 import { manaCurve, colorBreakdown } from '../lib/cardStats'
+import ManaCost from './ManaCost'
 
 interface Props {
   mainboard: DeckLine[]
+  previewCard: Card | null
 }
 
-export default function DeckStatsSidebar({ mainboard }: Props) {
+export default function DeckStatsSidebar({ mainboard, previewCard }: Props) {
   const curve = manaCurve(mainboard)
   const colors = colorBreakdown(mainboard)
   const maxCurve = Math.max(1, ...curve.map((b) => b.count))
@@ -13,6 +15,23 @@ export default function DeckStatsSidebar({ mainboard }: Props) {
 
   return (
     <div className="stats-sidebar">
+      <div className="preview-block">
+        {previewCard?.image_url ? (
+          <img src={previewCard.image_url} alt={previewCard.name} className="preview-image" />
+        ) : (
+          <div className="preview-image preview-image-placeholder">Hover a card to preview it</div>
+        )}
+        {previewCard && (
+          <div className="preview-info">
+            <strong>{previewCard.name}</strong>
+            <ManaCost cost={previewCard.mana_cost} />
+            <span className="preview-price">
+              {previewCard.price_usd ? `$${previewCard.price_usd}` : ''}
+            </span>
+          </div>
+        )}
+      </div>
+
       <div className="stats-block">
         <h4>Mana Curve</h4>
         <div className="curve-chart">

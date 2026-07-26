@@ -12,7 +12,7 @@ const CATEGORY_ORDER = [
   'Land',
 ] as const
 
-export type Category = (typeof CATEGORY_ORDER)[number] | 'Other'
+export type Category = 'Commander' | (typeof CATEGORY_ORDER)[number] | 'Other'
 
 export function categorize(card: Card | null | undefined): Category {
   const typeLine = card?.type_line ?? ''
@@ -22,17 +22,76 @@ export function categorize(card: Card | null | undefined): Category {
   return 'Other'
 }
 
-export function groupByCategory(lines: DeckLine[]): [Category, DeckLine[]][] {
-  const groups = new Map<Category, DeckLine[]>()
+export type SortMode = 'name' | 'cmc' | 'type' | 'price'
+
+export function sortLines(lines: DeckLine[], mode: SortMode): DeckLine[] {
+  const sorted = [...lines]
+  sorted.sort((a, b) => {
+    const byName = a.name.localeCompare(b.name)
+    if (mode === 'cmc') return (a.card?.cmc ?? 0) - (b.card?.cmc ?? 0) || byName
+    if (mode === 'price') {
+      const pa = parseFloat(a.card?.price_usd ?? '') || 0
+      const pb = parseFloat(b.card?.price_usd ?? '') || 0
+      return pa - pb || byName
+    }
+    if (mode === 'type') {
+      return (a.card?.type_line ?? '').localeCompare(b.card?.type_line ?? '') || byName
+    }
+    return byName
+  })
+  return sorted
+}
+
+export function groupByCategory(
+  lines: DeckLine[],
+  sortMode: SortMode = 'name',
+  commanderName?: string | null,
+): [Category, DeckLine[]][] {
+  const commanderLines: DeckLine[] = []
+  const rest: DeckLine[] = []
   for (const line of lines) {
+    if (commanderName && line.name === commanderName) commanderLines.push(line)
+    else rest.push(line)
+  }
+
+  const groups = new Map<Category, DeckLine[]>()
+  for (const line of rest) {
     const cat = categorize(line.card)
     if (!groups.has(cat)) groups.set(cat, [])
     groups.get(cat)!.push(line)
   }
+
+  const result: [Category, DeckLine[]][] = []
+  if (commanderLines.length > 0) result.push(['Commander', sortLines(commanderLines, sortMode)])
   const order: Category[] = [...CATEGORY_ORDER, 'Other']
-  return order
-    .filter((cat) => groups.has(cat))
-    .map((cat) => [cat, groups.get(cat)!])
+  for (const cat of order) {
+    if (groups.has(cat)) result.push([cat, sortLines(groups.get(cat)!, sortMode)])
+  }
+  return result
+}
+
+export type GroupMode = 'type' | 'tag'
+
+const UNTAGGED = 'Untagged'
+
+/**
+ * Groups by tag rather than card type. A card with multiple tags appears in
+ * each of its tag groups (so e.g. a card tagged "removal, wincon" shows up
+ * whether you're reviewing removal or wincons) — untagged cards land in a
+ * single "Untagged" bucket.
+ */
+export function groupByTag(lines: DeckLine[], sortMode: SortMode = 'name'): [string, DeckLine[]][] {
+  const groups = new Map<string, DeckLine[]>()
+  for (const line of lines) {
+    const tags = line.tags && line.tags.length > 0 ? line.tags : [UNTAGGED]
+    for (const tag of tags) {
+      if (!groups.has(tag)) groups.set(tag, [])
+      groups.get(tag)!.push(line)
+    }
+  }
+  const tagNames = [...groups.keys()].filter((t) => t !== UNTAGGED).sort((a, b) => a.localeCompare(b))
+  if (groups.has(UNTAGGED)) tagNames.push(UNTAGGED)
+  return tagNames.map((tag) => [tag, sortLines(groups.get(tag)!, sortMode)])
 }
 
 export interface CurveBucket {

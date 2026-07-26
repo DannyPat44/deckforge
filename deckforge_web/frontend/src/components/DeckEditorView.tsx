@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { BoardName, Card, Deck, DeckLine } from '../types'
+import type { GroupMode, SortMode } from '../lib/cardStats'
 import { exportDeckAndOpenMoxfield, getDeck, importReplaceDeck, refreshDeck, saveDeck } from '../api/client'
 import DeckColumn from './DeckColumn'
 import ImportModal from './ImportModal'
@@ -15,6 +16,9 @@ export default function DeckEditorView() {
   const [refreshing, setRefreshing] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [showImport, setShowImport] = useState(false)
+  const [sortMode, setSortMode] = useState<SortMode>('name')
+  const [groupMode, setGroupMode] = useState<GroupMode>('type')
+  const [previewCard, setPreviewCard] = useState<Card | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
@@ -35,6 +39,7 @@ export default function DeckEditorView() {
           main: next.main.map(({ name, qty, tags }) => ({ name, qty, tags })),
           side: next.side.map(({ name, qty, tags }) => ({ name, qty, tags })),
           theme: next.theme,
+          commander: next.commander,
         }).catch((e) => setError(e.message))
       }, 500)
     },
@@ -78,6 +83,30 @@ export default function DeckEditorView() {
 
   const handleRemove = (board: BoardName, cardName: string) => {
     update((d) => withBoard(d, board, boardOf(d, board).filter((l) => l.name !== cardName)))
+  }
+
+  const handleMove = (fromBoard: BoardName, cardName: string) => {
+    update((d) => {
+      const fromLines = boardOf(d, fromBoard)
+      const line = fromLines.find((l) => l.name === cardName)
+      if (!line) return d
+
+      const toBoard: BoardName = fromBoard === 'main' ? 'side' : 'main'
+      const toLines = boardOf(d, toBoard)
+      const existing = toLines.find((l) => l.name.toLowerCase() === line.name.toLowerCase())
+      const nextToLines = existing
+        ? toLines.map((l) => (l === existing ? { ...l, qty: l.qty + line.qty } : l))
+        : [...toLines, line]
+
+      const withoutSource = withBoard(d, fromBoard, fromLines.filter((l) => l.name !== cardName))
+      const moved = withBoard(withoutSource, toBoard, nextToLines)
+      // commander only makes sense while it's in the mainboard
+      return toBoard === 'side' && moved.commander === cardName ? { ...moved, commander: null } : moved
+    })
+  }
+
+  const handleSetCommander = (cardName: string) => {
+    update((d) => ({ ...d, commander: d.commander === cardName ? null : cardName }))
   }
 
   const handleTagsChange = (board: BoardName, cardName: string, tags: string[]) => {
@@ -140,6 +169,26 @@ export default function DeckEditorView() {
         <button onClick={handleExport} disabled={exporting}>
           {exporting ? 'Exporting…' : 'Export'}
         </button>
+        <select
+          className="sort-select"
+          value={groupMode}
+          onChange={(e) => setGroupMode(e.target.value as GroupMode)}
+          aria-label="Group cards by"
+        >
+          <option value="type">Group: Type</option>
+          <option value="tag">Group: Tag</option>
+        </select>
+        <select
+          className="sort-select"
+          value={sortMode}
+          onChange={(e) => setSortMode(e.target.value as SortMode)}
+          aria-label="Sort cards by"
+        >
+          <option value="name">Sort: Name</option>
+          <option value="cmc">Sort: Mana Value</option>
+          <option value="type">Sort: Type</option>
+          <option value="price">Sort: Price</option>
+        </select>
       </div>
 
       <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck)} />
@@ -161,21 +210,31 @@ export default function DeckEditorView() {
           title="Mainboard"
           board="main"
           lines={deck.main}
+          sortMode={sortMode}
+          groupMode={groupMode}
+          commander={deck.commander}
           onAdd={handleAdd}
           onQtyChange={handleQtyChange}
           onRemove={handleRemove}
+          onMove={handleMove}
           onTagsChange={handleTagsChange}
+          onSetCommander={handleSetCommander}
+          onHoverCard={setPreviewCard}
         />
         <DeckColumn
           title="Sideboard"
           board="side"
           lines={deck.side}
+          sortMode={sortMode}
+          groupMode={groupMode}
           onAdd={handleAdd}
           onQtyChange={handleQtyChange}
           onRemove={handleRemove}
+          onMove={handleMove}
           onTagsChange={handleTagsChange}
+          onHoverCard={setPreviewCard}
         />
-        <DeckStatsSidebar mainboard={deck.main} />
+        <DeckStatsSidebar mainboard={deck.main} previewCard={previewCard} />
       </div>
     </div>
   )

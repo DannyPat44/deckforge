@@ -13,8 +13,16 @@ from deckforge_shared.storage import DATA_DIR
 CACHE_DB_PATH = DATA_DIR / "cache.db"
 IMAGES_DIR = DATA_DIR / "images"
 IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+SYMBOLS_DIR = IMAGES_DIR / "symbols"
+SYMBOLS_DIR.mkdir(parents=True, exist_ok=True)
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS mana_symbols (
+  symbol         TEXT PRIMARY KEY,
+  local_filename TEXT NOT NULL,
+  fetched_at     TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS cards (
   name_key            TEXT PRIMARY KEY,
   scryfall_id         TEXT,
