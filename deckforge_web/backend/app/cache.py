@@ -128,19 +128,23 @@ def get_card_cached(name: str) -> dict | None:
     if row is not None:
         return _row_to_card_out(row)
 
-    res = requests.get(
-        f"{SCRYFALL_BASE}/cards/named",
-        params={"fuzzy": name},
-        headers=REQUEST_HEADERS,
-        timeout=HTTP_TIMEOUT,
-    )
-    if res.status_code == 404:
+    try:
+        res = requests.get(
+            f"{SCRYFALL_BASE}/cards/named",
+            params={"fuzzy": name},
+            headers=REQUEST_HEADERS,
+            timeout=HTTP_TIMEOUT,
+        )
+        if res.status_code == 404:
+            return None
+        res.raise_for_status()
+        data = res.json()
+        simplified = _simplify_card(data)
+        simplified["scryfall_id"] = data.get("id")
+        return _upsert_card(simplified)
+    except requests.RequestException:
+        # Scryfall down/slow/erroring -- treat as unresolved rather than 500ing.
         return None
-    res.raise_for_status()
-    data = res.json()
-    simplified = _simplify_card(data)
-    simplified["scryfall_id"] = data.get("id")
-    return _upsert_card(simplified)
 
 
 def get_cards_bulk(names: list[str]) -> dict:
