@@ -100,7 +100,21 @@ def _scryfall_collection(names: list) -> dict:
 def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
     """
     Fetches a public deck directly from Moxfield's API by URL or deck ID.
-    If it succeeds, returns {"main": [...], "side": [...], "name": ...}.
+
+    Moxfield keeps a Commander deck's commander in its own "commanders"
+    board, separate from the mainboard, so the commander has to be pulled in
+    explicitly or a 100-card deck imports as 99 cards with no commander.
+    The commander(s) are prepended to "main" tagged "commander", and also set
+    as the deck's top-level "commander" field (a name, or a list of names for
+    partners — the same shapes deck_save and the export read).
+
+    A "companions" board is imported into the sideboard, which is where a
+    Companion lives in a decklist. The maybeboard is deliberately NOT
+    imported: it isn't part of the deck.
+
+    Returns {"name", "main", "side", "commander", "main_count", "side_count",
+    "commander_count"} — check main_count against what Moxfield shows (100
+    for a Commander deck) to be sure nothing was dropped.
     If save_as is given, also saves it as a local deck under that name.
     If Moxfield is unreachable, raises an error — fall back to pasting the
     deck's text export into import_decklist instead.
@@ -110,18 +124,60 @@ def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
     res.raise_for_status()
     data = res.json()
 
-    def to_list(board):
+    def to_list(board, tags=None):
         out = []
         for entry in (board or {}).values():
             card = entry.get("card", {})
-            out.append({"name": card.get("name"), "qty": entry.get("quantity", 1)})
+            item = {"name": card.get("name"), "qty": entry.get("quantity", 1)}
+            if tags:
+                # Only tagged entries carry a "tags" key, so an ordinary card
+                # keeps the {name, qty} shape the rest of the repo already
+                # reads with .get("tags") or [].
+                item["tags"] = list(tags)
+            out.append(item)
         return out
 
+    def key(card):
+        return str(card.get("name") or "").strip().casefold()
+
+    # The export (_commander_names) falls back to the mainboard entry tagged
+    # "commander" when the field is missing, and asserts it appears once.
+    commanders = to_list(data.get("commanders"), tags=["commander"])
+    commander_keys = {key(c) for c in commanders if key(c)}
+
     main = to_list(data.get("mainboard"))
+    if commander_keys:
+        # Moxfield keeps the boards separate, so this should never fire --
+        # but if a commander did also sit in the mainboard, emitting it twice
+        # would give a 101-card deck that Moxfield refuses to re-import.
+        main = [c for c in main if key(c) not in commander_keys]
+    main = commanders + main
+
     side = to_list(data.get("sideboard"))
-    result = {"name": data.get("name", "Moxfield Import"), "main": main, "side": side}
+    side_keys = {key(c) for c in side}
+    for companion in to_list(data.get("companions")):
+        if key(companion) not in side_keys:
+            side_keys.add(key(companion))
+            side.append(companion)
+
+    commander = _normalize_commander([c["name"] for c in commanders if c.get("name")])
+    result = {
+        "name": data.get("name", "Moxfield Import"),
+        "main": main,
+        "side": side,
+        "commander": commander,
+        "main_count": sum(c["qty"] for c in main),
+        "side_count": sum(c["qty"] for c in side),
+        "commander_count": len(commanders),
+    }
     if save_as:
-        _save_deck_raw(save_as, {"main": main, "side": side, "theme": "", "name": save_as})
+        deck = {"main": main, "side": side, "theme": "", "name": save_as}
+        if commander is not None:
+            # A deck with no commanders board gets no such field, keeping the
+            # shape of every non-Commander deck exactly as it was.
+            deck["commander"] = commander
+        _save_deck_raw(save_as, deck)
+        result["saved"] = save_as
     return result
 
 
