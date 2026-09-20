@@ -205,25 +205,80 @@ def deck_export_arena(name: str) -> str:
 # Collection
 # ---------------------------------------------------------------------
 @mcp.tool()
-def collection_import_csv(csv_text: str, collection_name: str = DEFAULT_COLLECTION) -> dict:
+def collection_import_csv(
+    csv_text: Optional[str] = None,
+    collection_name: str = DEFAULT_COLLECTION,
+    csv_path: Optional[str] = None,
+) -> dict:
     """
     Imports a Moxfield collection CSV export (columns include Count, Name, Edition,
     Foil, ...). Sums quantities across different printings of the same card name
     and saves it under collection_name (defaults to "default" — your own collection).
     Use a distinct name (e.g. "friend_alex") to store someone else's collection
     without touching your own. Replaces any existing collection with that name.
+
+    PREFER csv_path: pass the path to the .csv file on disk (e.g.
+    "~/Downloads/moxfield_haves.csv") and the server reads it directly. NEVER
+    paste a large collection export into csv_text — retyping thousands of rows
+    into a tool call silently drops rows and corrupts the imported counts.
+    csv_text exists only for small, hand-written CSV snippets.
+
+    Provide exactly one of csv_text or csv_path. Returns rows_parsed (the number
+    of non-blank data rows read) so you can check it against the source file's
+    line count.
     """
+    if csv_text is None and csv_path is None:
+        raise ValueError(
+            "Provide either csv_path (preferred: path to the CSV file on disk) "
+            "or csv_text (a small inline CSV snippet)."
+        )
+    if csv_text is not None and csv_path is not None:
+        raise ValueError(
+            "Provide only one of csv_path or csv_text, not both. "
+            "Use csv_path for real collection exports."
+        )
+
+    if csv_path is not None:
+        path = Path(csv_path).expanduser()
+        if not path.is_absolute():
+            path = (Path.cwd() / path).resolve()
+        if not path.exists():
+            raise ValueError(f"CSV file not found: {path}")
+        if not path.is_file():
+            raise ValueError(f"CSV path is not a file: {path}")
+        # utf-8-sig transparently strips a UTF-8 BOM, which Moxfield exports
+        # sometimes carry; left in place it would turn the "Count" header into
+        # "\ufeffCount" and silently default every quantity to 1.
+        csv_text = path.read_text(encoding="utf-8-sig")
+    else:
+        # Inline text can carry a BOM too (e.g. copied out of a BOM'd file).
+        csv_text = csv_text.lstrip("\ufeff")
+
     reader = csv.DictReader(io.StringIO(csv_text))
     totals = {}
     printings = {}
+    rows_parsed = 0
     for row in reader:
-        name = row.get("Name", "").strip()
+        if row is None:
+            continue
+        # Skip blank / whitespace-only rows without counting them.
+        if not any((v or "").strip() for v in row.values() if isinstance(v, str)):
+            continue
+        name = (row.get("Name") or "").strip()
         if not name:
             continue
+        raw_qty = row.get("Count")
+        if raw_qty is None:
+            # Defensive: a stray BOM (or other whitespace) on the header key.
+            for key, value in row.items():
+                if isinstance(key, str) and key.strip().lstrip("\ufeff") == "Count":
+                    raw_qty = value
+                    break
         try:
-            qty = int(row.get("Count", "1") or "1")
+            qty = int(str(raw_qty or "1").strip() or "1")
         except ValueError:
             qty = 1
+        rows_parsed += 1
         key = _primary_face(name).lower()
         totals[key] = totals.get(key, 0) + qty
         printings.setdefault(key, {"name": _primary_face(name), "sets": []})
@@ -239,7 +294,12 @@ def collection_import_csv(csv_text: str, collection_name: str = DEFAULT_COLLECTI
         for k, total in totals.items()
     ]
     _save_collection(entries, collection_name)
-    return {"collection": collection_name, "unique_cards": len(entries), "total_copies": sum(e["qty"] for e in entries)}
+    return {
+        "collection": collection_name,
+        "unique_cards": len(entries),
+        "total_copies": sum(e["qty"] for e in entries),
+        "rows_parsed": rows_parsed,
+    }
 
 
 @mcp.tool()
