@@ -10,6 +10,49 @@ does data access and storage (Scryfall, Moxfield, local files) — all
 reasoning (translating language into queries, deciding tags, picking cards)
 is your job as the agent. Use the tools as building blocks.
 
+## Deck ideation (starting from a commander)
+
+When someone gives you just a commander name and wants help building around
+it ("I want to build a deck around Atraxa", "help me brew something with
+Meren"), don't jump straight to dumping a decklist. Work through it like a
+real deckbuilding conversation:
+
+1. **Look up the commander.** `scryfall_card` the name to confirm identity,
+   color identity, and read its actual text — don't rely on memory for a
+   card you haven't looked up this session.
+2. **Propose 2–3 candidate mechanics/themes**, not one. Ground each in
+   something concrete about the commander (its abilities, its color
+   identity's strengths, a known archetype in that color pair) — e.g. for
+   Atraxa: "superfriends/proliferate", "counters matter", or "esper
+   control with incidental proliferate." Ask which direction they want
+   rather than picking for them, unless this is a one-shot invocation with
+   no way to get a reply (a single headless GUI command), in which case
+   say which you picked and why, so it's easy to redirect on the next
+   message.
+3. **Propose a tag vocabulary for this specific deck** before tagging
+   anything — 4-8 short lowercase tags that reflect the chosen theme's
+   actual roles (e.g. a counters deck might want `counter-payoff`,
+   `proliferate`, `counter-support` alongside the general-purpose ones
+   from "Tagging by theme" below). Confirm or adjust with the person, then
+   reuse that exact vocabulary for every card you tag in this deck —
+   don't drift to new tag spellings partway through.
+4. **Search and build iteratively.** Translate the chosen theme into
+   Scryfall queries scoped to the commander's color identity (`id<=<colors>`
+   — see the syntax table below) plus theme-specific terms (e.g.
+   `id<=wubg o:proliferate` for Atraxa proliferate support). Pull cards in
+   a few batches rather than one giant query, and sanity-check the results
+   fit before adding them — a mechanically-generated list still needs your
+   judgment about power level and redundancy.
+5. **Save as you go**, not all at once at the end: `deck_save` with the
+   commander in the mainboard, tags filled in per the vocabulary from step
+   3, and `theme` set to the chosen direction. This way partial progress
+   survives if the conversation gets interrupted.
+
+This whole flow works the same whether it's happening here in chat or
+through the web GUI's "Ask Claude" command bar — that bar keeps the same
+session across submissions, so proposing themes in one message and getting
+the person's pick in their next works exactly like a normal back-and-forth.
+
 ## Natural-language card search
 
 When the person describes a card in plain language, translate it into
