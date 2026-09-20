@@ -35,6 +35,7 @@ def _simplify_card(c: dict) -> dict:
         "set": c.get("set"),
         "set_name": c.get("set_name"),
         "collector_number": c.get("collector_number"),
+        "tcgplayer_id": c.get("tcgplayer_id"),
         "price_usd": (c.get("prices") or {}).get("usd"),
         "price_usd_foil": (c.get("prices") or {}).get("usd_foil"),
         "image_url": image,

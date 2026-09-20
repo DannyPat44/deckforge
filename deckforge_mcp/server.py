@@ -18,6 +18,7 @@ import csv
 import io
 import json
 import subprocess
+import urllib.parse
 import sys
 import time
 from pathlib import Path
@@ -870,6 +871,42 @@ def _copy_to_clipboard(text: str) -> bool:
     return False
 
 
+def _non_ascii_names(rows: list) -> list:
+    """
+    Card names carrying characters outside ASCII. TCGplayer's Mass Entry
+    matches on the typed name, and a name like "Mjolnir, Hammer of Thor"
+    can fail to match its own accented spelling -- so the caller gets told
+    which lines to watch rather than discovering it after pasting.
+    """
+    return sorted({r["name"] for r in rows if any(ord(ch) > 127 for ch in r["name"])})
+
+
+def _tcgplayer_share_url(rows: list, priced: dict) -> tuple:
+    """
+    Builds a Mass Entry link that prefills the cart by TCGplayer product id
+    ("c=1-596998||4-712659"), and returns (url, names_it_could_not_include).
+
+    Worth knowing when to reach for this: product ids name one specific
+    printing, so a link pins the cart to whatever printing Scryfall
+    resolved and gives up TCGplayer's cheapest-seller optimisation. The
+    name paste is the better default. The link earns its keep when the
+    paste is rejected -- a very recent set missing from the name index, or
+    an accented name -- because ids skip name matching entirely.
+    """
+    parts, missing = [], []
+    for r in rows:
+        card = priced.get(r["name"].lower()) or {}
+        tid = card.get("tcgplayer_id")
+        if tid:
+            parts.append(f"{r['qty']}-{tid}")
+        else:
+            missing.append(r["name"])
+    if not parts:
+        return None, sorted(missing)
+    url = TCGPLAYER_MASS_ENTRY_URL + "&c=" + urllib.parse.quote("||".join(parts), safe="")
+    return url, sorted(missing)
+
+
 def _write_friend_csv(rows: list, deck_name: str, friend_collection: str, out_dir: Optional[str] = None) -> Optional[str]:
     """
     Writes the from_friend list to a CSV the person can hand to their friend,
@@ -981,10 +1018,11 @@ def purchase_plan(
             to_buy.append({"name": info["name"], "qty": still_short})
 
     estimated_total_usd = None
+    priced = {}
     if include_prices and (to_buy or from_friend):
         # One batched lookup covers both halves: the friend CSV wants prices
         # too, so the person can see what they are asking for.
-        priced = _scryfall_collection([m["name"] for m in to_buy + from_friend])
+        priced.update(_scryfall_collection([m["name"] for m in to_buy + from_friend]))
 
         def _apply_price(rows):
             subtotal = 0.0
@@ -1015,6 +1053,11 @@ def purchase_plan(
     if copy_tcgplayer_to_clipboard:
         clipboard_copied = _copy_to_clipboard(tcgplayer_paste)
 
+    # The id-based link needs product ids, which only come back with prices.
+    share_url, share_omitted = (None, [])
+    if to_buy and priced:
+        share_url, share_omitted = _tcgplayer_share_url(to_buy, priced)
+
     return {
         "deck": deck_name,
         "from_friend": from_friend_sorted,
@@ -1023,6 +1066,9 @@ def purchase_plan(
         "estimated_total_usd": estimated_total_usd,
         "tcgplayer_paste": tcgplayer_paste,
         "tcgplayer_url": TCGPLAYER_MASS_ENTRY_URL,
+        "tcgplayer_share_url": share_url,
+        "tcgplayer_share_omitted": share_omitted,
+        "non_ascii_names": _non_ascii_names(to_buy),
         "clipboard_copied": clipboard_copied,
         "accounted_for_assembled": applied,
         "committed_elsewhere": committed_elsewhere,
