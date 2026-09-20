@@ -253,6 +253,18 @@ person `tcgplayer_paste` instead of assuming they have it. Both halves are
 priced. Pass `write_friend_csv=False` or `copy_tcgplayer_to_clipboard=False`
 to opt out of either.
 
+TCGplayer matches the paste on the typed card name, which fails for a
+set too new for its index or a name with an accent in it. Two fields
+cover that: `non_ascii_names` lists lines to watch before pasting, and
+`tcgplayer_share_url` is a link that prefills the cart by product id,
+skipping name matching entirely. Offer the link as the fallback when a
+paste is rejected, not as the default -- a product id names one
+printing, so the link pins the cart to whatever printing Scryfall
+resolved and gives up TCGplayer's cheapest-seller optimisation.
+`tcgplayer_share_omitted` names any card with no product id, which has
+to be found by hand. Both need `include_prices=True` (the id arrives
+with the price lookup).
+
 Never attempt to place an order, add items to a cart, or otherwise act on
 TCGPlayer on the person's behalf unless a real TCGPlayer connector is
 present and they've explicitly chosen to use it for that purpose — this
