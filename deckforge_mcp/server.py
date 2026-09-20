@@ -838,6 +838,67 @@ def purchase_list(
     }
 
 
+TCGPLAYER_MASS_ENTRY_URL = "https://www.tcgplayer.com/massentry?productline=Magic"
+
+
+def _copy_to_clipboard(text: str) -> bool:
+    """
+    Puts text on the system clipboard. Returns True if it landed.
+
+    Best-effort by design: the MCP server may be running headless or on a
+    box with no clipboard, and a purchase plan is still perfectly useful
+    without one. Never raises -- the caller reports what happened instead.
+    """
+    if not text:
+        return False
+    candidates = (
+        ["pbcopy"],                                   # macOS
+        ["wl-copy"],                                  # Wayland
+        ["xclip", "-selection", "clipboard"],         # X11
+        ["clip.exe"],                                 # WSL / Windows
+    )
+    for cmd in candidates:
+        try:
+            proc = subprocess.run(
+                cmd, input=text.encode("utf-8"), timeout=5,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if proc.returncode == 0:
+            return True
+    return False
+
+
+def _write_friend_csv(rows: list, deck_name: str, friend_collection: str, out_dir: Optional[str] = None) -> Optional[str]:
+    """
+    Writes the from_friend list to a CSV the person can hand to their friend,
+    and returns the path. A friend needs a file they can read, sort and tick
+    off -- not a paste string -- which is why this is the default shape for
+    that half of the plan.
+
+    Returns None when there is nothing to ask for.
+    """
+    if not rows:
+        return None
+    target = Path(out_dir).expanduser() if out_dir else Path.home() / "Downloads"
+    target.mkdir(parents=True, exist_ok=True)
+    safe_deck = "".join(ch if ch.isalnum() or ch in "-_ " else "" for ch in deck_name).strip().replace(" ", "_")
+    safe_friend = "".join(ch if ch.isalnum() or ch in "-_" else "" for ch in (friend_collection or "friend"))
+    path = target / f"{safe_friend}_wants_{safe_deck}_{time.strftime('%Y%m%d')}.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["Count", "Name", "Market Price USD"])
+        w.writeheader()
+        for r in rows:
+            price = r.get("price_usd")
+            w.writerow({
+                "Count": r["qty"],
+                "Name": r["name"],
+                "Market Price USD": f"{float(price):.2f}" if price else "",
+            })
+    return str(path)
+
+
 @mcp.tool()
 def purchase_plan(
     deck_name: str,
@@ -845,6 +906,9 @@ def purchase_plan(
     friend_collection: Optional[str] = None,
     include_prices: bool = True,
     account_for_assembled: bool = True,
+    write_friend_csv: bool = True,
+    copy_tcgplayer_to_clipboard: bool = True,
+    out_dir: Optional[str] = None,
 ) -> dict:
     """
     Full purchasing workflow for a deck in one call. Compares the deck against
@@ -862,11 +926,23 @@ def purchase_plan(
     never treated as committed, and only YOUR collection is reduced this way
     — the friend's is unaffected by what you've built. Pass
     account_for_assembled=False for the plain collection-only comparison.
-    Also returns "tcgplayer_paste": the to_buy list pre-formatted for
-    TCGPlayer's Mass Entry tool (one "qty Name" per line), ready to paste in
-    so TCGPlayer's own pricing optimizer can pick the lowest-cost/fewest-seller
-    combination. Does not place any order — purchasing is always a manual step
-    the person does themselves.
+    The two halves come out in the shape each one is actually used in:
+
+      - from_friend is written to a CSV (default: ~/Downloads, override
+        with out_dir) and its path returned as "friend_csv_path". A friend
+        needs a file they can open, sort and tick off, not a paste blob.
+        Pass write_friend_csv=False to skip it.
+      - to_buy is copied to the system clipboard, ready to paste straight
+        into TCGPlayer's Mass Entry tool at "tcgplayer_url".
+        "clipboard_copied" says whether that worked. It is best-effort and
+        fails quietly on a headless box, so ALWAYS show the person
+        "tcgplayer_paste" as well when it comes back false. Pass
+        copy_tcgplayer_to_clipboard=False to leave their clipboard alone.
+
+    "tcgplayer_paste" is still returned either way. TCGPlayer's own pricing
+    optimizer picks the lowest-cost/fewest-seller combination once pasted.
+    Does not place any order: purchasing is always a manual step the person
+    does themselves.
     """
     deck = _load_deck_raw(deck_name)
     needed = {}
@@ -904,27 +980,50 @@ def purchase_plan(
         if still_short > 0:
             to_buy.append({"name": info["name"], "qty": still_short})
 
-    if include_prices and to_buy:
-        priced = _scryfall_collection([m["name"] for m in to_buy])
-        total_cost = 0.0
-        for m in to_buy:
-            card = priced.get(m["name"].lower())
-            price = float(card["price_usd"]) if card and card.get("price_usd") else None
-            m["price_usd"] = price
-            if price:
-                total_cost += price * m["qty"]
-        estimated_total_usd = round(total_cost, 2)
-    else:
-        estimated_total_usd = None
+    estimated_total_usd = None
+    if include_prices and (to_buy or from_friend):
+        # One batched lookup covers both halves: the friend CSV wants prices
+        # too, so the person can see what they are asking for.
+        priced = _scryfall_collection([m["name"] for m in to_buy + from_friend])
+
+        def _apply_price(rows):
+            subtotal = 0.0
+            for m in rows:
+                card = priced.get(m["name"].lower())
+                price = float(card["price_usd"]) if card and card.get("price_usd") else None
+                m["price_usd"] = price
+                if price:
+                    subtotal += price * m["qty"]
+            return round(subtotal, 2)
+
+        buy_total = _apply_price(to_buy)
+        _apply_price(from_friend)
+        if to_buy:
+            estimated_total_usd = buy_total
 
     tcgplayer_paste = "\n".join(f"{m['qty']} {m['name']}" for m in to_buy)
 
+    from_friend_sorted = sorted(from_friend, key=lambda m: m["name"])
+
+    friend_csv_path = None
+    if write_friend_csv:
+        friend_csv_path = _write_friend_csv(
+            from_friend_sorted, deck_name, friend_collection or "friend", out_dir
+        )
+
+    clipboard_copied = False
+    if copy_tcgplayer_to_clipboard:
+        clipboard_copied = _copy_to_clipboard(tcgplayer_paste)
+
     return {
         "deck": deck_name,
-        "from_friend": sorted(from_friend, key=lambda m: m["name"]),
+        "from_friend": from_friend_sorted,
+        "friend_csv_path": friend_csv_path,
         "to_buy": sorted(to_buy, key=lambda m: -m["qty"]),
         "estimated_total_usd": estimated_total_usd,
         "tcgplayer_paste": tcgplayer_paste,
+        "tcgplayer_url": TCGPLAYER_MASS_ENTRY_URL,
+        "clipboard_copied": clipboard_copied,
         "accounted_for_assembled": applied,
         "committed_elsewhere": committed_elsewhere,
     }

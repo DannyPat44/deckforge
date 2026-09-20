@@ -242,6 +242,17 @@ TCGPlayer's Mass Entry tool. Don't hand-roll the mass-entry text yourself;
 if you need to reformat a list that didn't come from `purchase_plan`, use
 `format_tcgplayer_mass_entry`.
 
+`purchase_plan` hands each half back in the shape it actually gets used
+in: the friend's list is written to a CSV (default `~/Downloads`, override
+with `out_dir`) whose path comes back as `friend_csv_path` — a friend needs
+a file they can open and tick off, not a paste blob — while the TCGPlayer
+list is copied to the system clipboard, ready to paste at `tcgplayer_url`.
+`clipboard_copied` says whether the copy worked; it is best-effort and
+fails quietly on a headless box, so when it comes back false, show the
+person `tcgplayer_paste` instead of assuming they have it. Both halves are
+priced. Pass `write_friend_csv=False` or `copy_tcgplayer_to_clipboard=False`
+to opt out of either.
+
 Never attempt to place an order, add items to a cart, or otherwise act on
 TCGPlayer on the person's behalf unless a real TCGPlayer connector is
 present and they've explicitly chosen to use it for that purpose — this
