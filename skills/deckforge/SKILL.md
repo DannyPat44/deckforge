@@ -51,6 +51,10 @@ Always give the deck a clear `save_as` name when importing — ask if it's
 ambiguous rather than guessing at something the person will need to
 remember later.
 
+If what they're actually pointing at is a collection CSV export rather than
+a decklist, that's `collection_import_csv` instead — see "Purchase lists"
+below, and give it the file's path rather than the file's contents.
+
 ## Tagging by theme
 
 `deck_save` accepts a `tags` array on each card, but nothing computes those
@@ -78,18 +82,33 @@ can be more than one stored collection — the person's own is
 `collection_list` if you're unsure what's already stored before asking them
 to re-paste something.
 
+Import collections with `collection_import_csv`. Whenever the CSV exists as
+a file on disk — "my export is in Downloads", a path they pasted, a file you
+located yourself — pass `csv_path` and let the server read it directly:
+`collection_import_csv(csv_path="~/Downloads/moxfield_haves.csv")`. Don't
+read the file into context and forward its contents. `csv_text` is still the
+first positional argument, but it's for small hand-written snippets only;
+never paste a real collection export into it. Retyping thousands of rows
+into a tool call drops rows with no error anywhere — a 219KB Moxfield export
+came through 3 rows short that way, 1,690 cards and 2,330 copies instead of
+1,693 and 2,335. Pass exactly one of the two: neither or both raises.
+
+Then check the `rows_parsed` the call returns against the source file's line
+count minus its header (`wc -l` on the file). If the two disagree, say so
+rather than building a purchase list on a collection you know is short.
+
 When someone else's collection comes into play (e.g. "build an order list
 for my friend"), import it under a distinct, human-readable name —
-`friend_alex`, not `default` — via `collection_import_csv(csv_text,
+`friend_alex`, not `default` — via `collection_import_csv(csv_path=...,
 collection_name="friend_alex")`, then pass that same name into
 `purchase_list`. Never import a second collection as `"default"`; that
 silently overwrites the person's own collection, which is almost never
-what they want. If it's ambiguous whose collection a pasted CSV belongs to,
-ask rather than guess.
+what they want. If it's ambiguous whose collection a CSV belongs to, ask
+rather than guess.
 
 If `collection_get` for the relevant name comes back empty, ask the person
-to paste that collection's Moxfield CSV export and import it first — don't
-silently report "need everything."
+where that collection's Moxfield CSV export lives and import it first —
+don't silently report "need everything."
 
 Cards are matched by name only (front face for split/MDFC cards), not by
 printing — owning any copy of Sol Ring covers the Sol Ring a deck needs,
