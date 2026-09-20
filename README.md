@@ -220,6 +220,72 @@ Without this, planning a second deck silently under-buys: on one real deck
 the gap was 10 cards and $104, including a Rhystic Study that was already
 sleeved in another deck.
 
+## Tests
+
+```bash
+tests/run.sh
+```
+
+That is the whole command. It runs the suite twice, once under each venv,
+and is green only if both passes are.
+
+Why twice: `deckforge_mcp/venv` has `mcp` but not `fastapi`, and
+`deckforge_web/backend/venv` has `fastapi` but not `mcp`. Tests skip what
+their interpreter cannot import, so either venv alone silently runs about
+two-thirds of the suite. Anything else you pass is handed to pytest:
+
+```bash
+tests/run.sh -m "not prefix_proof"   # skip the slow git-export proofs (~30s)
+tests/run.sh -k purchase             # one area
+tests/run.sh -x -vv                  # stop at the first failure, verbosely
+```
+
+Install the test dependency into whichever venv you created — it is in both
+requirements files:
+
+```bash
+deckforge_mcp/venv/bin/python3 -m pip install -r deckforge_mcp/requirements.txt
+deckforge_web/backend/venv/bin/python3 -m pip install -r deckforge_web/backend/requirements.txt
+```
+
+### What it covers
+
+247 tests over the Python side: CSV collection import, decklist text parsing,
+deck save/tag round-trips, the Moxfield deck and collection importers,
+Scryfall lookups, purchase lists and purchase planning, and the web
+backend's deck routes. Each of the nine bugs fixed so far has a regression
+test named after the commit that fixed it.
+
+Two things are guaranteed by `tests/conftest.py` rather than left to each
+test to remember:
+
+- **Your real deck box is never touched.** `HOME` is redirected to a
+  throwaway directory *before* any project module is imported, because
+  `deckforge_shared.storage` resolves `~/.deckforge` at import time. The
+  conftest then hard-asserts `DECKS_DIR` landed inside that temp directory,
+  and re-asserts it before every single test. If the redirect ever fails,
+  collection dies and no test runs.
+- **Nothing reaches the network.** Scryfall and Moxfield are stubbed at
+  `requests.sessions.Session.request`, the one choke point every `requests`
+  call funnels through. An unstubbed call raises `ConnectionError` exactly
+  as it would with the cable unplugged, so the suite passes offline and the
+  code's own graceful-degradation paths are genuinely exercised.
+
+### Proving the tests can fail
+
+A regression test that would also pass against the bug it names is a green
+tick that means nothing. `tests/test_prefix_proof.py` closes that hole: for
+each of the nine fixes it exports the tree as it stood at `<fix>^` with
+`git archive`, replays an equivalent scenario against it in a subprocess
+(`tests/prefix_probe.py`), and asserts the old code really does exhibit the
+bug — no `Commander` section, 0 of 102 tags surviving a re-import, a card
+sleeved in a built deck counted as free, and so on. It then asserts the
+current tree does not. It also checks every fix commit is named by some
+other test file, so no regression is covered by the proof alone.
+
+This needs git history, so it skips (loudly, naming what is missing) on a
+shallow clone.
+
 ## Notes / known limits
 
 - Moxfield has no public *write* API, so there's no direct "push to
@@ -246,9 +312,16 @@ sleeved in another deck.
 - Prices from Scryfall are market snapshots, not live marketplace quotes.
   The GUI caches them per-card and only re-fetches on an explicit "Refresh
   prices" action.
-- No automated test suite yet — everything so far has been verified by hand
-  (curl + browser click-throughs). Treat this as an actively-developed
-  personal tool, not a hardened one.
+- The test suite (see **Tests** above) covers the Python side only. The
+  frontend has no tests at all — no vitest, no component or end-to-end
+  coverage — so everything the browser does is still verified by hand.
+  Treat this as an actively-developed personal tool, not a hardened one.
+- Three tests in `tests/test_web_backend.py` need `fastapi` **and** `mcp` in
+  the same interpreter — they check that the web routes and the MCP tools
+  agree on what an omitted field means in a shared deck file. Neither venv
+  has both, so those three skip in both passes and effectively never run.
+  To close that gap, install one into the other's venv, e.g.
+  `deckforge_mcp/venv/bin/python3 -m pip install fastapi`.
 - The web backend and the MCP server both write the same deck/collection
   JSON files with no file locking between them; fine for one person using
   one client at a time, but simultaneous writes from both at the exact same

@@ -1,0 +1,2085 @@
+{
+ "id": "4gWZbR",
+ "name": "Greed",
+ "publicId": "CqATqMS440GHm68mz0pGqw",
+ "publicUrl": "https://moxfield.com/decks/CqATqMS440GHm68mz0pGqw",
+ "format": "commander",
+ "mainboardCount": 99,
+ "sideboardCount": 22,
+ "maybeboardCount": 70,
+ "commandersCount": 1,
+ "companionsCount": 0,
+ "commanders": {
+  "Smaug the Magnificent": {
+   "quantity": 1,
+   "boardType": "commanders",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "ZMq7N",
+    "name": "Smaug the Magnificent",
+    "set": "hob",
+    "cn": "110"
+   }
+  }
+ },
+ "mainboard": {
+  "Ruby Medallion": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Yxzjn",
+    "name": "Ruby Medallion",
+    "set": "cm2",
+    "cn": "212"
+   }
+  },
+  "Myriad Landscape": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Lm7xq",
+    "name": "Myriad Landscape",
+    "set": "c16",
+    "cn": "309"
+   }
+  },
+  "Pirate's Pillage": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Yd5Gr",
+    "name": "Pirate's Pillage",
+    "set": "rix",
+    "cn": "109"
+   }
+  },
+  "Hellkite Charger": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "YomyW",
+    "name": "Hellkite Charger",
+    "set": "c17",
+    "cn": "138"
+   }
+  },
+  "Spinerock Knoll": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "LGWe4",
+    "name": "Spinerock Knoll",
+    "set": "c15",
+    "cn": "309"
+   }
+  },
+  "Goldspan Dragon": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "E1m63",
+    "name": "Goldspan Dragon",
+    "set": "pkhm",
+    "cn": "139p"
+   }
+  },
+  "Xorn": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "ka3RK",
+    "name": "Xorn",
+    "set": "afr",
+    "cn": "322"
+   }
+  },
+  "Reckless Endeavor": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "YBa9V",
+    "name": "Reckless Endeavor",
+    "set": "afc",
+    "cn": "302"
+   }
+  },
+  "Smoke Spirits' Aid": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "na7d3",
+    "name": "Smoke Spirits' Aid",
+    "set": "nec",
+    "cn": "22"
+   }
+  },
+  "Seize the Spotlight": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "6JJG9",
+    "name": "Seize the Spotlight",
+    "set": "ncc",
+    "cn": "52"
+   }
+  },
+  "Swashbuckler Extraordinaire": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "PbjJ8",
+    "name": "Swashbuckler Extraordinaire",
+    "set": "clb",
+    "cn": "198"
+   }
+  },
+  "Ingenious Artillerist": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "8O0Qw",
+    "name": "Ingenious Artillerist",
+    "set": "clb",
+    "cn": "182"
+   }
+  },
+  "There and Back Again": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "5MJMa",
+    "name": "There and Back Again",
+    "set": "ltr",
+    "cn": "151"
+   }
+  },
+  "Spiteful Banditry": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "en30P",
+    "name": "Spiteful Banditry",
+    "set": "ltr",
+    "cn": "439"
+   }
+  },
+  "Cavern-Hoard Dragon": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "3qAz6",
+    "name": "Cavern-Hoard Dragon",
+    "set": "ltc",
+    "cn": "31"
+   }
+  },
+  "Treasure Map // Treasure Cove": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "zb3nN",
+    "name": "Treasure Map // Treasure Cove",
+    "set": "lci",
+    "cn": "267"
+   }
+  },
+  "Dowsing Device // Geode Grotto": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "yja9N",
+    "name": "Dowsing Device // Geode Grotto",
+    "set": "lci",
+    "cn": "146"
+   }
+  },
+  "Diamond Pick-Axe": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "mP34W",
+    "name": "Diamond Pick-Axe",
+    "set": "lci",
+    "cn": "143"
+   }
+  },
+  "Volatile Fault": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "KPMga",
+    "name": "Volatile Fault",
+    "set": "lci",
+    "cn": "286"
+   }
+  },
+  "The Reaver Cleaver": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "7vbRb",
+    "name": "The Reaver Cleaver",
+    "set": "plst",
+    "cn": "DMC-8"
+   }
+  },
+  "Brass's Bounty": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "2zODW",
+    "name": "Brass's Bounty",
+    "set": "plst",
+    "cn": "RIX-94"
+   }
+  },
+  "Bottle-Cap Blast": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "J9D0g",
+    "name": "Bottle-Cap Blast",
+    "set": "pip",
+    "cn": "55"
+   }
+  },
+  "Great Train Heist": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "mPwor",
+    "name": "Great Train Heist",
+    "set": "potj",
+    "cn": "125p"
+   }
+  },
+  "Arena of Glory": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "V219R",
+    "name": "Arena of Glory",
+    "set": "mh3",
+    "cn": "215"
+   }
+  },
+  "Alchemist's Talent": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "MxmmV",
+    "name": "Alchemist's Talent",
+    "set": "blc",
+    "cn": "22"
+   }
+  },
+  "Rose Room Treasurer": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "6JarQ",
+    "name": "Rose Room Treasurer",
+    "set": "blc",
+    "cn": "201"
+   }
+  },
+  "Rain of Riches": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "3qNl3",
+    "name": "Rain of Riches",
+    "set": "blc",
+    "cn": "200"
+   }
+  },
+  "Unexpected Windfall": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "9mx0g",
+    "name": "Unexpected Windfall",
+    "set": "plst",
+    "cn": "AFR-164"
+   }
+  },
+  "Bolt Bend": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "7vW4b",
+    "name": "Bolt Bend",
+    "set": "plst",
+    "cn": "WAR-115"
+   }
+  },
+  "Lathliss, Dragon Queen": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "vrlqe",
+    "name": "Lathliss, Dragon Queen",
+    "set": "fdn",
+    "cn": "627"
+   }
+  },
+  "Treasure Vault": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "VB7dj",
+    "name": "Treasure Vault",
+    "set": "drc",
+    "cn": "180"
+   }
+  },
+  "Reckless Fireweaver": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "WO2qG",
+    "name": "Reckless Fireweaver",
+    "set": "drc",
+    "cn": "106"
+   }
+  },
+  "Goldlust Triad": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "b5g36",
+    "name": "Goldlust Triad",
+    "set": "tdc",
+    "cn": "34"
+   }
+  },
+  "Hellkite Tyrant": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "KWZ6m",
+    "name": "Hellkite Tyrant",
+    "set": "fic",
+    "cn": "295"
+   }
+  },
+  "Professional Face-Breaker": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "yDbwN",
+    "name": "Professional Face-Breaker",
+    "set": "fic",
+    "cn": "296"
+   }
+  },
+  "Rogue's Passage": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "vPz4V",
+    "name": "Rogue's Passage",
+    "set": "fic",
+    "cn": "415"
+   }
+  },
+  "The Fire Crystal": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "x7zDn",
+    "name": "The Fire Crystal",
+    "set": "fin",
+    "cn": "135"
+   }
+  },
+  "The Gold Saucer": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "j4yqy",
+    "name": "The Gold Saucer",
+    "set": "fin",
+    "cn": "279"
+   }
+  },
+  "Weftstalker Ardent": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "doa18",
+    "name": "Weftstalker Ardent",
+    "set": "eoe",
+    "cn": "169"
+   }
+  },
+  "Chaos Warp": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "DAPyz",
+    "name": "Chaos Warp",
+    "set": "eoc",
+    "cn": "49"
+   }
+  },
+  "Great Furnace": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "a2RVb",
+    "name": "Great Furnace",
+    "set": "eoc",
+    "cn": "161"
+   }
+  },
+  "Tezzeret, Cruel Captain": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "1MX5R",
+    "name": "Tezzeret, Cruel Captain",
+    "set": "peoe",
+    "cn": "2p"
+   }
+  },
+  "Redirect Lightning": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "VB0W5",
+    "name": "Redirect Lightning",
+    "set": "tla",
+    "cn": "151"
+   }
+  },
+  "Twinflame Tyrant": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "r4Ol7",
+    "name": "Twinflame Tyrant",
+    "set": "pfdn",
+    "cn": "97p"
+   }
+  },
+  "Valakut, the Molten Pinnacle": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "PJwK3",
+    "name": "Valakut, the Molten Pinnacle",
+    "set": "tle",
+    "cn": "61"
+   }
+  },
+  "Village Pillagers": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "gdqew",
+    "name": "Village Pillagers",
+    "set": "ecc",
+    "cn": "14"
+   }
+  },
+  "Tempestra, Dame of Games": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "n4qvZ",
+    "name": "Tempestra, Dame of Games",
+    "set": "tmc",
+    "cn": "27"
+   }
+  },
+  "Coin of Mastery": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "mOG0r",
+    "name": "Coin of Mastery",
+    "set": "tmc",
+    "cn": "38"
+   }
+  },
+  "Atsushi, the Blazing Sky": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "x76jR",
+    "name": "Atsushi, the Blazing Sky",
+    "set": "soc",
+    "cn": "236"
+   }
+  },
+  "Big Score": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "n4PAy",
+    "name": "Big Score",
+    "set": "soc",
+    "cn": "237"
+   }
+  },
+  "Seize the Spoils": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "WOjMx",
+    "name": "Seize the Spoils",
+    "set": "sos",
+    "cn": "129"
+   }
+  },
+  "Cursed Mirror": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "b5ar9",
+    "name": "Cursed Mirror",
+    "set": "soc",
+    "cn": "242"
+   }
+  },
+  "Carnelian Orb of Dragonkind": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Q9DK5",
+    "name": "Carnelian Orb of Dragonkind",
+    "set": "fdn",
+    "cn": "759"
+   }
+  },
+  "Return the Favor": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "VBdBl",
+    "name": "Return the Favor",
+    "set": "soa",
+    "cn": "47"
+   }
+  },
+  "Generous Plunderer": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "XJZw1",
+    "name": "Generous Plunderer",
+    "set": "pbig",
+    "cn": "11p"
+   }
+  },
+  "Mj\u00f6lnir, Hammer of Thor": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "RJn7v",
+    "name": "Mj\u00f6lnir, Hammer of Thor",
+    "set": "msh",
+    "cn": "146"
+   }
+  },
+  "Fiery Emancipation": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "ZM26B",
+    "name": "Fiery Emancipation",
+    "set": "mar",
+    "cn": "70"
+   }
+  },
+  "Luke Cage, Hero for Hire": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "b5Nd8",
+    "name": "Luke Cage, Hero for Hire",
+    "set": "msc",
+    "cn": "696"
+   }
+  },
+  "Lightning Greaves": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "oWA9Z",
+    "name": "Lightning Greaves",
+    "set": "msc",
+    "cn": "202"
+   }
+  },
+  "Puppet Master, String Puller": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "40vag",
+    "name": "Puppet Master, String Puller",
+    "set": "msc",
+    "cn": "59"
+   }
+  },
+  "Sol Ring": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "AJe9e",
+    "name": "Sol Ring",
+    "set": "msc",
+    "cn": "213"
+   }
+  },
+  "Thorin, Company's Leader": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "PJmzn",
+    "name": "Thorin, Company's Leader",
+    "set": "hoc",
+    "cn": "100"
+   }
+  },
+  "Academy Manufactor": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "mOWDB",
+    "name": "Academy Manufactor",
+    "set": "sld",
+    "cn": "7188"
+   }
+  },
+  "Mountain": {
+   "quantity": 21,
+   "boardType": "mainboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "EJw3B",
+    "name": "Mountain",
+    "set": "war",
+    "cn": "260"
+   }
+  },
+  "Spiteful Repossession": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "V2BBl",
+    "name": "Spiteful Repossession",
+    "set": "ncc",
+    "cn": "98"
+   }
+  },
+  "Beamtown Beatstick": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "dXP1X",
+    "name": "Beamtown Beatstick",
+    "set": "mom",
+    "cn": "131"
+   }
+  },
+  "Mines of Moria": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "bRjlJ",
+    "name": "Mines of Moria",
+    "set": "pltr",
+    "cn": "257s"
+   }
+  },
+  "Gl\u00f3in, Dwarf Emissary": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "xR4Xy",
+    "name": "Gl\u00f3in, Dwarf Emissary",
+    "set": "pltr",
+    "cn": "132s"
+   }
+  },
+  "Magmatic Galleon": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "O9woW",
+    "name": "Magmatic Galleon",
+    "set": "plci",
+    "cn": "157s"
+   }
+  },
+  "Bonehoard Dracosaur": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "01OKJ",
+    "name": "Bonehoard Dracosaur",
+    "set": "plci",
+    "cn": "134p"
+   }
+  },
+  "War Room": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "01Kr2",
+    "name": "War Room",
+    "set": "pip",
+    "cn": "1068"
+   }
+  },
+  "Hell to Pay": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "O9drr",
+    "name": "Hell to Pay",
+    "set": "otj",
+    "cn": "126"
+   }
+  },
+  "Magda, the Hoardmaster": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "ZOXD0",
+    "name": "Magda, the Hoardmaster",
+    "set": "otj",
+    "cn": "374"
+   }
+  },
+  "Fountainport": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "6JaN7",
+    "name": "Fountainport",
+    "set": "blb",
+    "cn": "253"
+   }
+  },
+  "Full Throttle": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "yDDB6",
+    "name": "Full Throttle",
+    "set": "pdft",
+    "cn": "127p"
+   }
+  },
+  "Dragon-Cursed Halls": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "l4lJ6",
+    "name": "Dragon-Cursed Halls",
+    "set": "hoc",
+    "cn": "8"
+   }
+  },
+  "The Misty Mountains Cold": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "pD5eq",
+    "name": "The Misty Mountains Cold",
+    "set": "hob",
+    "cn": "321"
+   }
+  },
+  "Orcrist, Goblin-cleaver": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "KWAWm",
+    "name": "Orcrist, Goblin-cleaver",
+    "set": "hob",
+    "cn": "177"
+   }
+  },
+  "Desert Were-Worm": {
+   "quantity": 1,
+   "boardType": "mainboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "KWAOP",
+    "name": "Desert Were-Worm",
+    "set": "hob",
+    "cn": "92"
+   }
+  }
+ },
+ "sideboard": {
+  "Dragon Tempest": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "kaG37",
+    "name": "Dragon Tempest",
+    "set": "dtk",
+    "cn": "136"
+   }
+  },
+  "Dragonspeaker Shaman": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Y8Z8y",
+    "name": "Dragonspeaker Shaman",
+    "set": "c17",
+    "cn": "136"
+   }
+  },
+  "Dragonlord's Servant": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "ky38b",
+    "name": "Dragonlord's Servant",
+    "set": "ima",
+    "cn": "126"
+   }
+  },
+  "Arcbound Crusher": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Ydv88",
+    "name": "Arcbound Crusher",
+    "set": "hop",
+    "cn": "105"
+   }
+  },
+  "Megatog": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "k76ml",
+    "name": "Megatog",
+    "set": "mrd",
+    "cn": "100"
+   }
+  },
+  "Sudden Breakthrough": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "YeJnK",
+    "name": "Sudden Breakthrough",
+    "set": "stx",
+    "cn": "116"
+   }
+  },
+  "Tempting Contract": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "YjleZ",
+    "name": "Tempting Contract",
+    "set": "c21",
+    "cn": "405"
+   }
+  },
+  "Nettlecyst": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "kXG7r",
+    "name": "Nettlecyst",
+    "set": "mh2",
+    "cn": "231"
+   }
+  },
+  "Strike It Rich": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "YeJ82",
+    "name": "Strike It Rich",
+    "set": "mh2",
+    "cn": "143"
+   }
+  },
+  "Descent into Avernus": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "dXox8",
+    "name": "Descent into Avernus",
+    "set": "clb",
+    "cn": "169"
+   }
+  },
+  "Marut": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "g3wwr",
+    "name": "Marut",
+    "set": "clb",
+    "cn": "322"
+   }
+  },
+  "Audacious Reshapers": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "6JQOw",
+    "name": "Audacious Reshapers",
+    "set": "brc",
+    "cn": "112"
+   }
+  },
+  "Mechanized Warfare": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "mPypr",
+    "name": "Mechanized Warfare",
+    "set": "bro",
+    "cn": "139"
+   }
+  },
+  "Flick a Coin": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "naJr3",
+    "name": "Flick a Coin",
+    "set": "woe",
+    "cn": "128"
+   }
+  },
+  "Crime Novelist": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "J9Pv8",
+    "name": "Crime Novelist",
+    "set": "mkm",
+    "cn": "121"
+   }
+  },
+  "Ancient Copper Dragon": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "40QA9",
+    "name": "Ancient Copper Dragon",
+    "set": "fca",
+    "cn": "12"
+   }
+  },
+  "Reckless Ransacking": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "DAd5z",
+    "name": "Reckless Ransacking",
+    "set": "ecl",
+    "cn": "152"
+   }
+  },
+  "Blasphemous Act": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "j4Ar5",
+    "name": "Blasphemous Act",
+    "set": "soc",
+    "cn": "238"
+   }
+  },
+  "Ancestors' Aid": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "r4ym1",
+    "name": "Ancestors' Aid",
+    "set": "plst",
+    "cn": "LCI-132"
+   }
+  },
+  "Daily Bugle Newspaper": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "a2aWK",
+    "name": "Daily Bugle Newspaper",
+    "set": "msc",
+    "cn": "749"
+   }
+  },
+  "Vandalblast": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "ZMvRB",
+    "name": "Vandalblast",
+    "set": "msc",
+    "cn": "168"
+   }
+  },
+  "Magda, Brazen Outlaw": {
+   "quantity": 1,
+   "boardType": "sideboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "Y27Xj",
+    "name": "Magda, Brazen Outlaw",
+    "set": "pkhm",
+    "cn": "142p"
+   }
+  }
+ },
+ "maybeboard": {
+  "Thrill of Possibility": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "LVNyO",
+    "name": "Thrill of Possibility",
+    "set": "eld",
+    "cn": "146"
+   }
+  },
+  "Daretti, Scrap Savant": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Lw1bK",
+    "name": "Daretti, Scrap Savant",
+    "set": "plst",
+    "cn": "C14-33"
+   }
+  },
+  "Surly Badgersaur": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "LznzK",
+    "name": "Surly Badgersaur",
+    "set": "c20",
+    "cn": "57"
+   }
+  },
+  "Pia Nalaar": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "EJZvp",
+    "name": "Pia Nalaar",
+    "set": "kld",
+    "cn": "124"
+   }
+  },
+  "Prying Blade": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "E0Bn5",
+    "name": "Prying Blade",
+    "set": "xln",
+    "cn": "244"
+   }
+  },
+  "Vault Robber": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "LDaxx",
+    "name": "Vault Robber",
+    "set": "khm",
+    "cn": "158"
+   }
+  },
+  "Slag Strider": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "LGG5B",
+    "name": "Slag Strider",
+    "set": "mh2",
+    "cn": "141"
+   }
+  },
+  "Tavern Scoundrel": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "LKG3K",
+    "name": "Tavern Scoundrel",
+    "set": "mh2",
+    "cn": "144"
+   }
+  },
+  "Price of Loyalty": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Ye8gR",
+    "name": "Price of Loyalty",
+    "set": "afr",
+    "cn": "159"
+   }
+  },
+  "Glittering Stockpile": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "8OODy",
+    "name": "Glittering Stockpile",
+    "set": "snc",
+    "cn": "107"
+   }
+  },
+  "Indulge // Excess": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "2zzXW",
+    "name": "Indulge // Excess",
+    "set": "ncc",
+    "cn": "46"
+   }
+  },
+  "Noble's Purse": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "7vR59",
+    "name": "Noble's Purse",
+    "set": "clb",
+    "cn": "331"
+   }
+  },
+  "Ganax, Astral Hunter": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "bR540",
+    "name": "Ganax, Astral Hunter",
+    "set": "clb",
+    "cn": "398"
+   }
+  },
+  "Patron of the Arts": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "vrxjV",
+    "name": "Patron of the Arts",
+    "set": "clb",
+    "cn": "191"
+   }
+  },
+  "Rapacious Dragon": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "pRwed",
+    "name": "Rapacious Dragon",
+    "set": "gn3",
+    "cn": "85"
+   }
+  },
+  "Trove of Temptation": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "WaJaG",
+    "name": "Trove of Temptation",
+    "set": "j22",
+    "cn": "616"
+   }
+  },
+  "Crucible of Fire": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "ZOy0X",
+    "name": "Crucible of Fire",
+    "set": "scd",
+    "cn": "129"
+   }
+  },
+  "Dragon's Hoard": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "6J4PR",
+    "name": "Dragon's Hoard",
+    "set": "scd",
+    "cn": "264"
+   }
+  },
+  "Axgard Artisan": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Pbo8J",
+    "name": "Axgard Artisan",
+    "set": "mom",
+    "cn": "332"
+   }
+  },
+  "Urabrask // The Great Work": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "dXPBe",
+    "name": "Urabrask // The Great Work",
+    "set": "mom",
+    "cn": "169"
+   }
+  },
+  "Pain Distributor": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "J9B2M",
+    "name": "Pain Distributor",
+    "set": "moc",
+    "cn": "33"
+   }
+  },
+  "Hedron Detonator": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "dXPWr",
+    "name": "Hedron Detonator",
+    "set": "moc",
+    "cn": "118"
+   }
+  },
+  "Gimli of the Glittering Caves": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "XdpBK",
+    "name": "Gimli of the Glittering Caves",
+    "set": "ltc",
+    "cn": "32"
+   }
+  },
+  "Mithril Coat": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "zb6vN",
+    "name": "Mithril Coat",
+    "set": "ltr",
+    "cn": "379"
+   }
+  },
+  "Korvold and the Noble Thief": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "w25Qw",
+    "name": "Korvold and the Noble Thief",
+    "set": "woe",
+    "cn": "139"
+   }
+  },
+  "Collector's Vault": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "naJVx",
+    "name": "Collector's Vault",
+    "set": "woe",
+    "cn": "244"
+   }
+  },
+  "Enterprising Scallywag": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "bRme9",
+    "name": "Enterprising Scallywag",
+    "set": "lci",
+    "cn": "148"
+   }
+  },
+  "Captain Lannery Storm": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "2zKAX",
+    "name": "Captain Lannery Storm",
+    "set": "lcc",
+    "cn": "218"
+   }
+  },
+  "Demand Answers": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "G4rZB",
+    "name": "Demand Answers",
+    "set": "mkm",
+    "cn": "122"
+   }
+  },
+  "Poetic Ingenuity": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "bR9Bn",
+    "name": "Poetic Ingenuity",
+    "set": "plci",
+    "cn": "161p"
+   }
+  },
+  "Shiny Impetus": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "N9Vyz",
+    "name": "Shiny Impetus",
+    "set": "clu",
+    "cn": "147"
+   }
+  },
+  "Megaton's Fate": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "PbP2n",
+    "name": "Megaton's Fate",
+    "set": "pip",
+    "cn": "61"
+   }
+  },
+  "Prosperous Bandit": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "dXGvG",
+    "name": "Prosperous Bandit",
+    "set": "blc",
+    "cn": "59"
+   }
+  },
+  "Faithless Looting": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "WaDw5",
+    "name": "Faithless Looting",
+    "set": "mb2",
+    "cn": "57"
+   }
+  },
+  "Krark-Clan Ironworks": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "r8eJb",
+    "name": "Krark-Clan Ironworks",
+    "set": "mb2",
+    "cn": "224"
+   }
+  },
+  "Young Red Dragon // Bathe in Gold": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "aQVqq",
+    "name": "Young Red Dragon // Bathe in Gold",
+    "set": "plst",
+    "cn": "CLB-210"
+   }
+  },
+  "Inspired Tinkering": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "MxgqX",
+    "name": "Inspired Tinkering",
+    "set": "plst",
+    "cn": "CLB-183"
+   }
+  },
+  "Hoarding Ogre": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "G4ja4",
+    "name": "Hoarding Ogre",
+    "set": "plst",
+    "cn": "AFR-146"
+   }
+  },
+  "Goldvein Pick": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "eno9y",
+    "name": "Goldvein Pick",
+    "set": "plst",
+    "cn": "KHM-239"
+   }
+  },
+  "Sticky Fingers": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "w2eVm",
+    "name": "Sticky Fingers",
+    "set": "plst",
+    "cn": "SNC-124"
+   }
+  },
+  "Heap Gate": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "BXagP",
+    "name": "Heap Gate",
+    "set": "plst",
+    "cn": "CLB-354"
+   }
+  },
+  "Mox Jasper": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "j47ep",
+    "name": "Mox Jasper",
+    "set": "tdm",
+    "cn": "246"
+   }
+  },
+  "Scourge of the Throne": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "NADxl",
+    "name": "Scourge of the Throne",
+    "set": "tdc",
+    "cn": "230"
+   }
+  },
+  "Sarkhan, Dragon Ascendant": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "b5bBJ",
+    "name": "Sarkhan, Dragon Ascendant",
+    "set": "ptdm",
+    "cn": "118p"
+   }
+  },
+  "Lightning Bolt": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "PJ95l",
+    "name": "Lightning Bolt",
+    "set": "fca",
+    "cn": "40"
+   }
+  },
+  "Prompto Argentum": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "oWg8z",
+    "name": "Prompto Argentum",
+    "set": "fin",
+    "cn": "148"
+   }
+  },
+  "Vaan, Street Thief": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "vPVxp",
+    "name": "Vaan, Street Thief",
+    "set": "fin",
+    "cn": "168"
+   }
+  },
+  "Knuckles the Echidna": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "50Bvv",
+    "name": "Knuckles the Echidna",
+    "set": "sld",
+    "cn": "2082"
+   }
+  },
+  "Scuzzback Scrounger": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "gdpw5",
+    "name": "Scuzzback Scrounger",
+    "set": "pecl",
+    "cn": "153p"
+   }
+  },
+  "Arcade Cabinet": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "KWdzb",
+    "name": "Arcade Cabinet",
+    "set": "tmc",
+    "cn": "36"
+   }
+  },
+  "Tokka & Rahzar, Unsupervised": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "J7JWM",
+    "name": "Tokka & Rahzar, Unsupervised",
+    "set": "tmc",
+    "cn": "28"
+   }
+  },
+  "Relic Retriever": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "RJVWz",
+    "name": "Relic Retriever",
+    "set": "soc",
+    "cn": "35"
+   }
+  },
+  "Mana Geyser": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "yD3b4",
+    "name": "Mana Geyser",
+    "set": "soc",
+    "cn": "247"
+   }
+  },
+  "Storm-Kiln Artist": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "DAbX9",
+    "name": "Storm-Kiln Artist",
+    "set": "soc",
+    "cn": "255"
+   }
+  },
+  "Death to Our Enemies": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "2D7ZB",
+    "name": "Death to Our Enemies",
+    "set": "msh",
+    "cn": "127"
+   }
+  },
+  "Seething Song": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "40Vm9",
+    "name": "Seething Song",
+    "set": "plst",
+    "cn": "C21-179"
+   }
+  },
+  "Heroes for Hire": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Q9Vr5",
+    "name": "Heroes for Hire",
+    "set": "msc",
+    "cn": "688"
+   }
+  },
+  "Stark Industries Executive": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "Ox7oz",
+    "name": "Stark Industries Executive",
+    "set": "msh",
+    "cn": "153"
+   }
+  },
+  "Alicia Masters, Skilled Sculptor": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "GPDo9",
+    "name": "Alicia Masters, Skilled Sculptor",
+    "set": "msc",
+    "cn": "48"
+   }
+  },
+  "Swiftfoot Boots": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "40v2g",
+    "name": "Swiftfoot Boots",
+    "set": "msc",
+    "cn": "216"
+   }
+  },
+  "Last Light of Durin's Day": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "yDPDN",
+    "name": "Last Light of Durin's Day",
+    "set": "hob",
+    "cn": "103"
+   }
+  },
+  "D\u00e1in Ironfoot": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "WOoPr",
+    "name": "D\u00e1in Ironfoot",
+    "set": "hob",
+    "cn": "91"
+   }
+  },
+  "Dori, Bearer of Friends": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "nonFoil",
+   "isFoil": false,
+   "card": {
+    "id": "7ROK9",
+    "name": "Dori, Bearer of Friends",
+    "set": "hob",
+    "cn": "94"
+   }
+  },
+  "Treasure Chest": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "Yvyde",
+    "name": "Treasure Chest",
+    "set": "afr",
+    "cn": "397"
+   }
+  },
+  "Marching Duodrone": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "V243B",
+    "name": "Marching Duodrone",
+    "set": "clb",
+    "cn": "447"
+   }
+  },
+  "RMS Titanic": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "o822A",
+    "name": "RMS Titanic",
+    "set": "who",
+    "cn": "93"
+   }
+  },
+  "Hit the Mother Lode": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "Mxwn0",
+    "name": "Hit the Mother Lode",
+    "set": "plci",
+    "cn": "153p"
+   }
+  },
+  "Monument to Endurance": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "j44G7",
+    "name": "Monument to Endurance",
+    "set": "pdft",
+    "cn": "237p"
+   }
+  },
+  "Sword of Wealth and Power": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "1MPla",
+    "name": "Sword of Wealth and Power",
+    "set": "pbig",
+    "cn": "26p"
+   }
+  },
+  "Desolation of Smaug": {
+   "quantity": 1,
+   "boardType": "maybeboard",
+   "finish": "foil",
+   "isFoil": true,
+   "card": {
+    "id": "8RyZA",
+    "name": "Desolation of Smaug",
+    "set": "hob",
+    "cn": "93"
+   }
+  }
+ },
+ "companions": {}
+}

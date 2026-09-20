@@ -1,0 +1,341 @@
+{
+ "totalOverall": 11777,
+ "areTotalsPartial": false,
+ "isEmpty": false,
+ "user": {
+  "userName": "chadsgems",
+  "displayName": "chadsgems",
+  "badges": []
+ },
+ "pageNumber": 1,
+ "pageSize": 25,
+ "totalResults": 6283,
+ "totalPages": 252,
+ "data": [
+  {
+   "id": "6JGJZzQ",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "LVGmK",
+    "name": "Zuran Orb",
+    "set": "mh2",
+    "cn": "300"
+   }
+  },
+  {
+   "id": "2zVWl3W",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "N9rGQ",
+    "name": "Zur the Enchanter",
+    "set": "dmr",
+    "cn": "206"
+   }
+  },
+  {
+   "id": "5MzP7nW",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "b5r0a",
+    "name": "Zuko, Exiled Prince",
+    "set": "tla",
+    "cn": "163"
+   }
+  },
+  {
+   "id": "1M5z08R",
+   "quantity": 3,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "O9Mg0",
+    "name": "Zoyowa's Justice",
+    "set": "lci",
+    "cn": "173"
+   }
+  },
+  {
+   "id": "n4RdGwZ",
+   "quantity": 4,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "aQPAb",
+    "name": "Zoyowa Lava-Tongue",
+    "set": "lci",
+    "cn": "245"
+   }
+  },
+  {
+   "id": "x7oOWZn",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "50MQB",
+    "name": "Zombie Master",
+    "set": "drc",
+    "cn": "46"
+   }
+  },
+  {
+   "id": "AJqaWX5",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "bRmpa",
+    "name": "Zoetic Glyph",
+    "set": "lci",
+    "cn": "86"
+   }
+  },
+  {
+   "id": "G45rPNZ",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "V26DB",
+    "name": "Zinnia, Valley's Voice",
+    "set": "blc",
+    "cn": "4"
+   }
+  },
+  {
+   "id": "7RBpoaB",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "w7j5Q",
+    "name": "Zimone's Hypothesis",
+    "set": "soc",
+    "cn": "206"
+   }
+  },
+  {
+   "id": "VBn5opR",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "0vZX3",
+    "name": "Zimone's Experiment",
+    "set": "sos",
+    "cn": "169"
+   }
+  },
+  {
+   "id": "40gG29g",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "b5aVa",
+    "name": "Zimone, Quandrix Prodigy",
+    "set": "soc",
+    "cn": "341"
+   }
+  },
+  {
+   "id": "n4rJlqR",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "0vdbW",
+    "name": "Zimone, Infinite Analyst",
+    "set": "soc",
+    "cn": "10"
+   }
+  },
+  {
+   "id": "yDRN90D",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "g3zXw",
+    "name": "Zimone, All-Questioning",
+    "set": "dsk",
+    "cn": "241"
+   }
+  },
+  {
+   "id": "a2nmbpK",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "PJ7am",
+    "name": "Zimone, All-Questioning",
+    "set": "soc",
+    "cn": "340"
+   }
+  },
+  {
+   "id": "O9Pxmq4",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "43XAN",
+    "name": "Zilortha, Strength Incarnate",
+    "set": "cmm",
+    "cn": "366"
+   }
+  },
+  {
+   "id": "o8AX7bA",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "LGMX5",
+    "name": "Zhalfirin Decoy",
+    "set": "mh1",
+    "cn": "39"
+   }
+  },
+  {
+   "id": "yDRN9vo",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "xR7bn",
+    "name": "Zevlor, Elturel Exile",
+    "set": "clb",
+    "cn": "296"
+   }
+  },
+  {
+   "id": "w721bmK",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "MxMyX",
+    "name": "Zetalpa, Primal Dawn",
+    "set": "lcc",
+    "cn": "141"
+   }
+  },
+  {
+   "id": "BDXegxR",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "dXlQa",
+    "name": "Zegana, Utopian Speaker",
+    "set": "lcc",
+    "cn": "298"
+   }
+  },
+  {
+   "id": "yDlP300",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "PJW9J",
+    "name": "Zealous Lorecaster",
+    "set": "sos",
+    "cn": "137"
+   }
+  },
+  {
+   "id": "DA0Mq0l",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "VBlAx",
+    "name": "Zealous Display",
+    "set": "eoe",
+    "cn": "45"
+   }
+  },
+  {
+   "id": "61J8bWw",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "vr603",
+    "name": "Zealous Conscripts",
+    "set": "ltc",
+    "cn": "231"
+   }
+  },
+  {
+   "id": "Xd9Pl0D",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "xRBOm",
+    "name": "Zealous Conscripts",
+    "set": "j25",
+    "cn": "143"
+   }
+  },
+  {
+   "id": "aQyjXx8",
+   "quantity": 1,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "KP63b",
+    "name": "Zask, Skittering Swarmlord",
+    "set": "j22",
+    "cn": "47"
+   }
+  },
+  {
+   "id": "e6nyPl2",
+   "quantity": 2,
+   "isFoil": false,
+   "finish": "nonFoil",
+   "condition": "nearMint",
+   "card": {
+    "id": "w23V4",
+    "name": "Zara, Renegade Recruiter",
+    "set": "lcc",
+    "cn": "297"
+   }
+  }
+ ]
+}

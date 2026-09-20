@@ -6,6 +6,9 @@ venv/
 __pycache__/
 *.pyc
 
+# Test runner artifacts
+.pytest_cache/
+
 # Node / frontend build
 node_modules/
 deckforge_web/backend/static/

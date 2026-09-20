@@ -1,2 +1,6 @@
 mcp>=1.2.0
 requests>=2.31.0
+
+# Test suite (see tests/run.sh). Both venvs need it: the suite runs
+# under each, because neither has both `mcp` and `fastapi`.
+pytest>=8.0

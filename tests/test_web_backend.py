@@ -1,0 +1,315 @@
+"""
+Web backend routes, exercised as functions rather than over HTTP.
+
+The web GUI and the MCP server write the SAME deck files, so the two have to
+agree on what an omitted field means. Both regressions here are that
+agreement breaking:
+
+  2faef17 -- the deck editor's autosave sends no "assembled" field at all
+             (see DeckEditorView.scheduleSave), so a PUT that treated a
+             missing field as False would unbuild a deck on every keystroke.
+  e686eba -- paste-to-replace rebuilt main/side from the pasted text, which
+             carries no tags, and so threw away every per-card tag.
+
+REQUIRES FASTAPI, which lives in deckforge_web/backend/venv, not in the MCP
+venv. Under the MCP interpreter these skip rather than fail. Run them with:
+    deckforge_web/backend/venv/bin/python3 -m pytest tests/
+"""
+
+import pytest
+
+pytest.importorskip("fastapi", reason="web backend tests need deckforge_web/backend/venv")
+
+from app import db  # noqa: E402
+from app.routers import decks as routes  # noqa: E402
+from app.schemas import DeckImportReplaceIn, DeckSaveIn  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _db():
+    db.init_db()
+
+
+@pytest.fixture
+def no_card_lookups(monkeypatch):
+    """The routes decorate decks with cached card data; that is not under test."""
+    from app import cache
+
+    monkeypatch.setattr(cache, "get_cards_bulk", lambda names: {})
+    monkeypatch.setattr(routes.cache, "get_cards_bulk", lambda names: {})
+
+
+def save_in(**kwargs):
+    return DeckSaveIn.model_validate(kwargs)
+
+
+# ==========================================================================
+# assembled -- regression 2faef17
+# ==========================================================================
+def test_gui_autosave_without_the_field_keeps_the_flag(store, helpers):
+    """REGRESSION 2faef17 on the web path.
+
+    Reproduces the deck editor's autosave exactly: a PUT carrying main, side,
+    theme and commander, and no "assembled" key at all.
+    """
+    store._save_deck_raw("Nelly", {
+        "name": "Nelly", "main": [{"name": "Sol Ring", "qty": 1}], "side": [],
+        "theme": "t", "commander": "Nelly Borca", "assembled": True,
+    })
+
+    out = routes.save_deck("Nelly", save_in(
+        main=[{"name": "Sol Ring", "qty": 1}, {"name": "War Room", "qty": 1}],
+        side=[], theme="t", commander="Nelly Borca",
+    ))
+
+    saved = helpers.read_deck("Nelly")
+    assert saved.get("assembled") is True, "the autosave unbuilt the deck"
+    assert out.assembled is True
+    assert len(saved["main"]) == 2, "the edit itself must still have landed"
+    assert saved["commander"] == "Nelly Borca"
+
+
+def test_assembled_false_from_the_api_clears_it(store, helpers):
+    store._save_deck_raw("Nelly", {"name": "Nelly", "main": [], "side": [], "theme": "",
+                                   "assembled": True})
+    out = routes.save_deck("Nelly", save_in(main=[], side=[], theme="", assembled=False))
+    assert "assembled" not in helpers.read_deck("Nelly")
+    assert out.assembled is False
+
+
+def test_assembled_true_from_the_api_sets_it(helpers):
+    routes.save_deck("Nelly", save_in(main=[], side=[], theme="", assembled=True))
+    assert helpers.read_deck("Nelly").get("assembled") is True
+
+
+def test_a_deck_created_fresh_from_the_gui_has_no_assembled_key(helpers):
+    routes.save_deck("Brand New", save_in(main=[], side=[], theme=""))
+    assert "assembled" not in helpers.read_deck("Brand New")
+
+
+def test_the_web_and_mcp_paths_agree_on_an_omitted_flag(server, store, helpers):
+    """Both writers, same file, same rule -- which is the whole point."""
+    server.deck_save("Shared", helpers.cards(("Sol Ring", 1)), assembled=True)
+    routes.save_deck("Shared", save_in(main=[{"name": "Sol Ring", "qty": 1}], side=[],
+                                       theme=""))
+    assert helpers.read_deck("Shared").get("assembled") is True
+
+    server.deck_save("Shared", helpers.cards(("Sol Ring", 1)))
+    assert helpers.read_deck("Shared").get("assembled") is True
+
+
+# ==========================================================================
+# paste-to-replace -- regression e686eba
+# ==========================================================================
+def test_import_replace_keeps_tags_matched_by_name(store, helpers, no_card_lookups):
+    """REGRESSION e686eba on the web path: a paste carries no tags."""
+    store._save_deck_raw("Nelly", {
+        "name": "Nelly",
+        "main": [
+            {"name": "Sol Ring", "qty": 1, "tags": ["ramp"]},
+            {"name": "Lightning Bolt", "qty": 1, "tags": ["burn"]},
+        ],
+        "side": [], "theme": "t", "commander": "Nelly Borca", "assembled": True,
+    })
+
+    routes.import_replace_deck(
+        "Nelly",
+        DeckImportReplaceIn(text="Deck\n1 Lightning Bolt\n1 Sol Ring\n1 Mana Crypt"),
+    )
+
+    saved = helpers.read_deck("Nelly")
+    by_name = {c["name"]: c for c in saved["main"]}
+    assert by_name["Sol Ring"]["tags"] == ["ramp"]
+    assert by_name["Lightning Bolt"]["tags"] == ["burn"], "tags matched by position"
+    assert not by_name["Mana Crypt"].get("tags"), "a new card arrives untagged"
+
+
+def test_import_replace_keeps_theme_commander_and_assembled(store, helpers,
+                                                            no_card_lookups):
+    store._save_deck_raw("Nelly", {
+        "name": "Nelly", "main": [{"name": "Sol Ring", "qty": 1}], "side": [],
+        "theme": "t", "commander": "Nelly Borca", "assembled": True,
+    })
+    routes.import_replace_deck("Nelly", DeckImportReplaceIn(text="Deck\n1 Sol Ring"))
+
+    saved = helpers.read_deck("Nelly")
+    assert saved.get("assembled") is True
+    assert saved["theme"] == "t"
+    assert saved["commander"] == "Nelly Borca"
+
+
+def test_import_replace_of_an_unknown_deck_is_a_404(no_card_lookups):
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as excinfo:
+        routes.import_replace_deck("nope", DeckImportReplaceIn(text="Deck\n1 Sol Ring"))
+    assert excinfo.value.status_code == 404
+
+
+# ==========================================================================
+# Export -- regression 9c9e791 on the web path
+# ==========================================================================
+def test_web_export_emits_a_commander_section(store):
+    """The download button must produce a Moxfield-importable list too."""
+    store._save_deck_raw("Greed", {
+        "name": "Greed", "commander": "Smaug the Magnificent", "side": [],
+        "main": [{"name": "Smaug the Magnificent", "qty": 1}, {"name": "Sol Ring", "qty": 1}],
+        "theme": "",
+    })
+    response = routes.export_deck("Greed")
+    text = response.body.decode()
+
+    assert text.startswith("Commander\n1 Smaug the Magnificent\n")
+    assert text.count("Smaug the Magnificent") == 1
+    assert "Deck\n1 Sol Ring" in text
+
+
+def test_export_filename_is_sanitised(store):
+    store._save_deck_raw("You Sure about that?", {"name": "x", "main": [], "side": [],
+                                                  "theme": ""})
+    response = routes.export_deck("You Sure about that?")
+    assert 'filename="You_Sure_about_that_.txt"' in response.headers["content-disposition"]
+
+
+# ==========================================================================
+# The rest of the deck routes
+# ==========================================================================
+def test_list_decks_reports_counts_and_assembled(server, helpers):
+    server.deck_save("A", helpers.cards(("Sol Ring", 1), ("Island", 9)), theme="ramp",
+                     assembled=True)
+    (summary,) = routes.list_decks()
+    assert (summary.name, summary.theme, summary.main_count, summary.assembled) == (
+        "A", "ramp", 10, True,
+    )
+
+
+def test_create_deck_then_conflict(no_card_lookups):
+    from fastapi import HTTPException
+
+    from app.schemas import DeckCreateIn
+
+    assert routes.create_deck(DeckCreateIn(name="New", theme="t")).name == "New"
+    with pytest.raises(HTTPException) as excinfo:
+        routes.create_deck(DeckCreateIn(name="New", theme="t"))
+    assert excinfo.value.status_code == 409
+
+
+def test_get_deck_returns_tags_and_commander(store, no_card_lookups):
+    store._save_deck_raw("D", {
+        "name": "D", "main": [{"name": "Sol Ring", "qty": 1, "tags": ["ramp"]}],
+        "side": [], "theme": "t", "commander": "Smaug", "assembled": True,
+    })
+    out = routes.get_deck("D")
+    assert out.commander == "Smaug"
+    assert out.assembled is True
+    assert out.main[0].tags == ["ramp"]
+
+
+def test_get_unknown_deck_is_a_404(no_card_lookups):
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as excinfo:
+        routes.get_deck("nope")
+    assert excinfo.value.status_code == 404
+
+
+def test_delete_deck(server, helpers, store):
+    server.deck_save("A", helpers.cards(("Sol Ring", 1)))
+    assert routes.delete_deck("A") == {"deleted": "A"}
+    assert not store._deck_path("A").exists()
+
+
+def test_import_new_deck_parses_the_paste(no_card_lookups, helpers):
+    from app.schemas import DeckImportCreateIn
+
+    routes.import_new_deck(DeckImportCreateIn(name="Fresh",
+                                              text="Deck\n1 Sol Ring\n\nSideboard\n2 Negate"))
+    saved = helpers.read_deck("Fresh")
+    assert saved["main"] == [{"name": "Sol Ring", "qty": 1}]
+    assert saved["side"] == [{"name": "Negate", "qty": 2}]
+
+
+# ==========================================================================
+# CARDS_MENTIONED parsing (the command bar's card gallery)
+# ==========================================================================
+from app.routers.command import _extract_cards_mentioned as extract  # noqa: E402
+
+
+def test_trailing_marker_line_is_split_off():
+    assert extract(
+        "Here is your deck.\n"
+        "CARDS_MENTIONED: Atraxa, Praetors' Voice | Sol Ring | Jace, the Mind Sculptor"
+    ) == (
+        "Here is your deck.",
+        ["Atraxa, Praetors' Voice", "Sol Ring", "Jace, the Mind Sculptor"],
+    )
+
+
+def test_commas_inside_names_survive_the_bar_separator():
+    _, names = extract("x\nCARDS_MENTIONED: Atraxa, Praetors' Voice | Sol Ring")
+    assert names == ["Atraxa, Praetors' Voice", "Sol Ring"]
+
+
+def test_comma_separator_is_accepted_as_a_fallback():
+    assert extract("Try these.\nCARDS_MENTIONED: Sol Ring, Lightning Bolt, Counterspell") == (
+        "Try these.",
+        ["Sol Ring", "Lightning Bolt", "Counterspell"],
+    )
+
+
+def test_a_mid_reply_marker_must_not_truncate_the_answer():
+    """Truncating real content is worse than showing no gallery."""
+    text = ("Intro line.\nCARDS_MENTIONED: Sol Ring | Mana Crypt\n"
+            "But then I kept talking about the deck.")
+    assert extract(text) == (text, [])
+
+
+def test_no_marker_leaves_the_text_untouched():
+    assert extract("Just a normal reply.") == ("Just a normal reply.", [])
+
+
+@pytest.mark.parametrize("line", ["CARDS_MENTIONED:", "CARDS_MENTIONED:    ",
+                                  "CARDS_MENTIONED: | | |"])
+def test_a_marker_with_no_names_is_still_stripped(line):
+    assert extract("All done.\n" + line) == ("All done.", [])
+
+
+@pytest.mark.parametrize("marker", ["cards_mentioned", "Cards_Mentioned", "CARDS_MENTIONED"])
+def test_the_marker_is_case_insensitive(marker):
+    assert extract(f"Reply.\n   {marker}:   Sol Ring   |   Mana Crypt   ") == (
+        "Reply.", ["Sol Ring", "Mana Crypt"],
+    )
+
+
+def test_trailing_blank_lines_after_the_marker():
+    assert extract("Reply.\nCARDS_MENTIONED: Sol Ring\n\n\n   ") == ("Reply.", ["Sol Ring"])
+
+
+def test_a_blank_line_before_the_marker_is_trimmed():
+    assert extract("Reply body.\n\nCARDS_MENTIONED: Sol Ring") == ("Reply body.", ["Sol Ring"])
+
+
+def test_names_are_deduplicated_case_insensitively_in_order():
+    """Fuzzy resolution would otherwise render one card twice in the gallery."""
+    assert extract("Reply.\nCARDS_MENTIONED: Sol Ring | sol ring | Mana Crypt | Sol Ring") == (
+        "Reply.", ["Sol Ring", "Mana Crypt"],
+    )
+
+
+def test_empty_entries_between_separators_are_dropped():
+    assert extract("Reply.\nCARDS_MENTIONED: Sol Ring || Mana Crypt |") == (
+        "Reply.", ["Sol Ring", "Mana Crypt"],
+    )
+
+
+def test_empty_string():
+    assert extract("") == ("", [])
+
+
+def test_a_reply_that_is_only_the_marker():
+    assert extract("CARDS_MENTIONED: Sol Ring") == ("", ["Sol Ring"])
+
+
+def test_marker_like_text_mid_sentence_is_not_the_marker():
+    text = "I would not say CARDS_MENTIONED: anything here mid-sentence, sorry."
+    assert extract(text) == (text, [])
