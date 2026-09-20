@@ -146,6 +146,13 @@ can be more than one stored collection — the person's own is
 `collection_list` if you're unsure what's already stored before asking them
 to re-paste something.
 
+Planning covers the mainboard only. A Commander deck has no sideboard,
+so what Moxfield stores there is a maybeboard -- cards the person is
+considering, not cards they mean to buy -- and putting it in a buy list
+quietly pads the order. One real deck carried a $135 Ancient Copper
+Dragon that way. Pass `include_sideboard=True` for a 60-card format,
+where the sideboard is part of the deck.
+
 There are two ways to import a collection. If the person has a **shared
 Moxfield collection link** (`https://moxfield.com/collection/<id>`) — their
 own or one a friend sent them — `moxfield_fetch_collection(url_or_id,
