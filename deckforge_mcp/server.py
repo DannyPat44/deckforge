@@ -39,6 +39,7 @@ from deckforge_shared.storage import (
     _collection_path,
     _load_collection,
     _save_collection,
+    carry_forward_on_import,
 )
 from deckforge_shared.scryfall_common import SCRYFALL_BASE, REQUEST_HEADERS, _simplify_card
 from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text, _primary_face
@@ -94,6 +95,27 @@ def _scryfall_collection(names: list) -> dict:
 
 
 # ---------------------------------------------------------------------
+# Deck imports
+# ---------------------------------------------------------------------
+def _carry_forward_onto_import(save_as: str, deck: dict) -> dict:
+    """
+    Carries the deck already saved under save_as -- if there is one -- onto
+    a freshly imported deck, and returns the report the import tool hands
+    back to the caller.
+
+    Every import path goes through this. An import builds its deck dict from
+    scratch out of an external source, so without it, re-importing a deck to
+    pick up changes made on Moxfield wipes the theme, every per-card tag and
+    the assembled flag, and reports success. See carry_forward_on_import.
+    """
+    try:
+        existing = _load_deck_raw(save_as)
+    except FileNotFoundError:
+        existing = {}
+    return carry_forward_on_import(existing, deck)
+
+
+# ---------------------------------------------------------------------
 # Moxfield
 # ---------------------------------------------------------------------
 @mcp.tool()
@@ -118,6 +140,18 @@ def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
     If save_as is given, also saves it as a local deck under that name.
     If Moxfield is unreachable, raises an error — fall back to pasting the
     deck's text export into import_decklist instead.
+
+    Re-importing over a deck that already exists KEEPS the work done here
+    that Moxfield knows nothing about: the deck's theme, its assembled flag,
+    and every per-card tag, matched by card name (never by position, so
+    Moxfield's ordering can't scatter one card's tags onto another). A card
+    that has left the deck loses its tags and a new card arrives untagged.
+    Moxfield's own commander wins; a deck with no commanders board keeps the
+    saved one rather than clearing it. The save reports what happened:
+    "overwrote_existing_deck", "tagged_cards_preserved",
+    "tagged_cards_dropped", "dropped_tagged_cards", "new_cards_untagged",
+    and the saved "theme"/"commander"/"assembled" — so a refresh that
+    dropped tags is visible instead of silent. Say so when it's non-zero.
     """
     deck_id = url_or_id.strip().rstrip("/").split("/")[-1]
     res = requests.get(f"https://api2.moxfield.com/v2/decks/all/{deck_id}", timeout=15, headers=REQUEST_HEADERS)
@@ -176,8 +210,12 @@ def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
             # A deck with no commanders board gets no such field, keeping the
             # shape of every non-Commander deck exactly as it was.
             deck["commander"] = commander
+        result.update(_carry_forward_onto_import(save_as, deck))
         _save_deck_raw(save_as, deck)
         result["saved"] = save_as
+        result["theme"] = deck.get("theme", "")
+        result["commander"] = deck.get("commander")
+        result["assembled"] = bool(deck.get("assembled"))
     return result
 
 
@@ -331,11 +369,28 @@ def import_decklist(text: str, save_as: str) -> dict:
     Parses a pasted decklist and saves it as a local deck. Accepts Arena export
     format, Moxfield text/MTGO export format ("1 Card Name (SET) 123 *F*"), or a
     plain "qty name" list — with or without Deck/Sideboard headers.
+
+    Re-importing over a deck that already exists KEEPS what the decklist text
+    can't carry: the deck's theme, its commander (a pasted list has none —
+    a "Commander" header just routes those cards into the mainboard), its
+    assembled flag, and every per-card tag, matched by card name rather than
+    by position. A card that has left the deck loses its tags and a new card
+    arrives untagged. The return reports "overwrote_existing_deck",
+    "tagged_cards_preserved", "tagged_cards_dropped", "dropped_tagged_cards",
+    "new_cards_untagged" and the saved "theme"/"commander"/"assembled", so a
+    refresh that dropped tags is visible instead of silent. Say so when it's
+    non-zero.
     """
     parsed = parse_decklist_text(text)
-    _save_deck_raw(save_as, {**parsed, "theme": "", "name": save_as})
+    deck = {**parsed, "theme": "", "name": save_as}
+    report = _carry_forward_onto_import(save_as, deck)
+    _save_deck_raw(save_as, deck)
     return {"name": save_as, "main_count": sum(c["qty"] for c in parsed["main"]),
-            "side_count": sum(c["qty"] for c in parsed["side"])}
+            "side_count": sum(c["qty"] for c in parsed["side"]),
+            **report,
+            "theme": deck.get("theme", ""),
+            "commander": deck.get("commander"),
+            "assembled": bool(deck.get("assembled"))}
 
 
 # ---------------------------------------------------------------------
