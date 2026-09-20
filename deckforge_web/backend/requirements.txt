@@ -1,3 +1,7 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 requests>=2.31.0
+
+# Test suite (see tests/run.sh). Both venvs need it: the suite runs
+# under each, because neither has both `mcp` and `fastapi`.
+pytest>=8.0
