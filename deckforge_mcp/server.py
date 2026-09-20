@@ -195,10 +195,19 @@ def deck_delete(name: str) -> dict:
 
 
 @mcp.tool()
-def deck_export_arena(name: str) -> str:
-    """Exports a saved deck as Arena-format text, ready to paste into MTG Arena's import box or Moxfield's deck importer."""
+def deck_export_arena(name: str, fmt: str = "moxfield") -> str:
+    """
+    Exports a saved deck as pasteable decklist text.
+
+    Defaults to Moxfield format (fmt="moxfield"): a commander deck gets a
+    proper "Commander" section and the commander is left out of the "Deck"
+    block, so Moxfield's importer assigns the commander instead of dumping
+    all 100 cards into the maindeck. This same text also works in MTG
+    Arena's import box. Pass fmt="arena" for the bare Deck/Sideboard blocks
+    with no Commander section.
+    """
     deck = _load_deck_raw(name)
-    return deck_to_arena_text(deck)
+    return deck_to_arena_text(deck, fmt=fmt)
 
 
 # ---------------------------------------------------------------------

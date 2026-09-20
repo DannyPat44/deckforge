@@ -136,7 +136,11 @@ list.
 
 ## Exporting
 
-`deck_export_arena` produces Arena-format text. This same text also pastes
-directly into Moxfield's deck importer — there's no separate Moxfield
-export needed. Offer to copy/format it, don't just dump raw text with no
-context on what to do with it.
+`deck_export_arena` produces Moxfield-format text by default: a commander
+deck gets its own `Commander` section and the commander is left out of the
+`Deck` block, so Moxfield's importer actually assigns the commander instead
+of dropping all 100 cards into the maindeck. This same text also pastes
+directly into MTG Arena's import box — there's no separate Arena export
+needed. Pass `fmt="arena"` for the bare `Deck`/`Sideboard` blocks with no
+`Commander` section. Offer to copy/format it, don't just dump raw text with
+no context on what to do with it.
