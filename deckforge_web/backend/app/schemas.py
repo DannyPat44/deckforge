@@ -86,6 +86,15 @@ class DeckImportReplaceIn(BaseModel):
     text: str
 
 
+class DeckMoxfieldImportCreateIn(BaseModel):
+    name: str
+    url: str
+
+
+class DeckMoxfieldImportReplaceIn(BaseModel):
+    url: str
+
+
 class ClaudeCommandIn(BaseModel):
     prompt: str
     session_id: Optional[str] = None

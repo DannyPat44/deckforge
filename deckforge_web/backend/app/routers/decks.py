@@ -12,8 +12,15 @@ from deckforge_shared.storage import (
     _save_deck_raw,
     carry_forward_on_import,
     forget_deck_link,
+    set_deck_moxfield_id,
 )
 from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text
+from deckforge_shared.moxfield import (
+    _moxfield_id_from,
+    _fetch_moxfield_deck,
+    _moxfield_deck_result,
+    _deck_from_moxfield_result,
+)
 
 from .. import cache
 from ..schemas import (
@@ -24,6 +31,8 @@ from ..schemas import (
     DeckLineOut,
     DeckImportCreateIn,
     DeckImportReplaceIn,
+    DeckMoxfieldImportCreateIn,
+    DeckMoxfieldImportReplaceIn,
 )
 
 router = APIRouter()
@@ -169,6 +178,79 @@ def import_new_deck(payload: DeckImportCreateIn):
     return DeckOut(
         name=payload.name,
         theme="",
+        main=_to_lines(deck["main"], cards_by_key),
+        side=_to_lines(deck["side"], cards_by_key),
+    )
+
+
+def _moxfield_or_http_error(url: str) -> dict:
+    """
+    Fetches a Moxfield deck for a route, turning the ways it can fail into
+    the HTTP answers a browser can act on. A private or deleted deck is a
+    404 with the reason spelled out, not a 500 with a traceback -- from the
+    GUI there is no console to read it in.
+    """
+    deck_id = _moxfield_id_from(url)
+    if not deck_id:
+        raise HTTPException(status_code=400, detail="That doesn't look like a Moxfield deck URL or id.")
+    if "/collection" in (url or ""):
+        raise HTTPException(
+            status_code=400,
+            detail="That's a collection link, not a deck. Collections are imported through Claude, not the deck editor.",
+        )
+    try:
+        data = _fetch_moxfield_deck(deck_id)
+    except Exception as exc:  # network error, 404, 403 on a private deck
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status in (401, 403, 404):
+            raise HTTPException(
+                status_code=404,
+                detail=f"Moxfield returned {status} for '{deck_id}'. Public and unlisted decks work; private ones don't.",
+            )
+        raise HTTPException(status_code=502, detail=f"Couldn't reach Moxfield: {exc}")
+    return _moxfield_deck_result(data, deck_id)
+
+
+@router.post("/decks/import-moxfield", response_model=DeckOut, status_code=201)
+def import_new_deck_from_moxfield(payload: DeckMoxfieldImportCreateIn):
+    """Creates a new deck straight from a Moxfield deck URL or id."""
+    if _deck_path(payload.name).exists():
+        raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
+    result = _moxfield_or_http_error(payload.url)
+    deck = _deck_from_moxfield_result(result, payload.name)
+    _save_deck_raw(payload.name, deck)
+    set_deck_moxfield_id(payload.name, result.get("moxfield_id") or _moxfield_id_from(payload.url))
+    cards_by_key = cache.get_cards_bulk(_card_names(deck))
+    return DeckOut(
+        name=payload.name,
+        theme=deck.get("theme", ""),
+        commander=deck.get("commander"),
+        assembled=bool(deck.get("assembled")),
+        main=_to_lines(deck["main"], cards_by_key),
+        side=_to_lines(deck["side"], cards_by_key),
+    )
+
+
+@router.put("/decks/{name}/import-moxfield", response_model=DeckOut)
+def import_replace_deck_from_moxfield(name: str, payload: DeckMoxfieldImportReplaceIn):
+    """Refreshes an existing deck from Moxfield, keeping its theme, tags and assembled flag."""
+    try:
+        existing = _load_deck_raw(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+    result = _moxfield_or_http_error(payload.url)
+    deck = _deck_from_moxfield_result(result, name)
+    # The same carry-forward every other import path uses: a refresh must not
+    # cost the deck its theme, its assembled flag, or its per-card tags.
+    carry_forward_on_import(existing, deck)
+    _save_deck_raw(name, deck)
+    set_deck_moxfield_id(name, result.get("moxfield_id") or _moxfield_id_from(payload.url))
+    cards_by_key = cache.get_cards_bulk(_card_names(deck))
+    return DeckOut(
+        name=name,
+        theme=deck.get("theme", ""),
+        commander=deck.get("commander"),
+        assembled=bool(deck.get("assembled")),
         main=_to_lines(deck["main"], cards_by_key),
         side=_to_lines(deck["side"], cards_by_key),
     )

@@ -75,6 +75,20 @@ export function importNewDeck(name: string, text: string): Promise<Deck> {
   return request('/decks/import', { method: 'POST', body: JSON.stringify({ name, text }) })
 }
 
+export function importNewDeckFromMoxfield(name: string, url: string): Promise<Deck> {
+  return request('/decks/import-moxfield', {
+    method: 'POST',
+    body: JSON.stringify({ name, url }),
+  })
+}
+
+export function importReplaceDeckFromMoxfield(name: string, url: string): Promise<Deck> {
+  return request(`/decks/${encodeURIComponent(name)}/import-moxfield`, {
+    method: 'PUT',
+    body: JSON.stringify({ url }),
+  })
+}
+
 export function importReplaceDeck(name: string, text: string): Promise<Deck> {
   return request(`/decks/${encodeURIComponent(name)}/import`, {
     method: 'PUT',
