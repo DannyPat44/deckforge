@@ -10,6 +10,9 @@ export default function DeckListView() {
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [showImport, setShowImport] = useState(false)
+  const [commanderName, setCommanderName] = useState('')
+  const [ideationPrompt, setIdeationPrompt] = useState<string | null>(null)
+  const [ideationKey, setIdeationKey] = useState(0)
   const navigate = useNavigate()
 
   const load = () => {
@@ -37,6 +40,13 @@ export default function DeckListView() {
     load()
   }
 
+  const handleStartIdeation = () => {
+    if (!commanderName.trim()) return
+    setIdeationPrompt(`Help me build a Commander deck around ${commanderName.trim()}.`)
+    setIdeationKey((k) => k + 1)
+    setCommanderName('')
+  }
+
   return (
     <div className="deck-list">
       <h1>DeckForge</h1>
@@ -53,7 +63,25 @@ export default function DeckListView() {
         <button onClick={() => setShowImport(true)}>Import Deck</button>
       </div>
 
-      <ClaudeCommandBar onDone={load} placeholder='Ask Claude — e.g. "build me a mono-red aggro deck"' />
+      <div className="commander-starter">
+        <input
+          value={commanderName}
+          onChange={(e) => setCommanderName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleStartIdeation()}
+          placeholder="Commander name — e.g. Atraxa, Praetors' Voice"
+        />
+        <button onClick={handleStartIdeation} disabled={!commanderName.trim()}>
+          Build a Commander Deck
+        </button>
+      </div>
+
+      <ClaudeCommandBar
+        key={ideationKey}
+        onDone={load}
+        placeholder='Ask Claude — e.g. "build me a mono-red aggro deck"'
+        initialPrompt={ideationPrompt ?? undefined}
+        autoRun={!!ideationPrompt}
+      />
 
       {showImport && (
         <ImportModal

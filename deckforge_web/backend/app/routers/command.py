@@ -12,6 +12,7 @@ and can cancel it — instead of one fetch() sitting open for minutes.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import threading
@@ -28,7 +29,55 @@ CLAUDE_BIN = shutil.which("claude")
 MAX_BUDGET_USD = "3.00"
 JOB_MAX_AGE_SECONDS = 3600  # prune completed jobs older than this on each new submit
 
+# Appended to every prompt so the GUI can show a small image gallery of
+# whatever cards Claude actually discussed, without guessing card names out
+# of free text.
+CARDS_MENTIONED_SUFFIX = (
+    "\n\n(You are responding through the DeckForge web GUI's command bar. "
+    "If this reply mentions specific Magic: the Gathering cards by name, end "
+    "it with one final line in exactly this format: "
+    "CARDS_MENTIONED: Name One | Name Two | Name Three -- each card's exact "
+    "real name, separated by a vertical bar, nothing else on that line. Use a "
+    "vertical bar and not a comma, because card names contain commas "
+    "(\"Atraxa, Praetors' Voice\"). Omit the line entirely if you didn't "
+    "reference any specific cards.)"
+)
+
+CARDS_MENTIONED_RE = re.compile(r"^CARDS_MENTIONED:\s*(.*)$", re.IGNORECASE)
+
 JOBS: dict[str, dict] = {}
+
+
+def _split_card_names(raw: str) -> list[str]:
+    """Splits the name list off a CARDS_MENTIONED line, de-duplicated and
+    order-preserving. Vertical bar is the asked-for separator because real
+    card names contain commas; commas are still accepted as a fallback for
+    when the model ignores that, which is only lossless for names without
+    one."""
+    separator = "|" if "|" in raw else ","
+    names: list[str] = []
+    seen: set[str] = set()
+    for part in raw.split(separator):
+        name = part.strip()
+        if name and name.casefold() not in seen:
+            seen.add(name.casefold())
+            names.append(name)
+    return names
+
+
+def _extract_cards_mentioned(text: str) -> tuple[str, list[str]]:
+    """Pulls a trailing 'CARDS_MENTIONED: ...' line off the reply, if present
+    as the last line exactly -- otherwise leaves the text untouched (safer
+    than truncating real content if the model doesn't follow the format)."""
+    lines = text.rstrip().split("\n")
+    if not lines:
+        return text, []
+    m = CARDS_MENTIONED_RE.match(lines[-1].strip())
+    if not m:
+        return text, []
+    names = _split_card_names(m.group(1))
+    cleaned = "\n".join(lines[:-1]).rstrip()
+    return cleaned, names
 
 
 def _prune_old_jobs() -> None:
@@ -58,9 +107,13 @@ def _run_job(job_id: str, args: list[str]) -> None:
 
     try:
         data = json.loads(stdout)
+        # `result` can be JSON null on some error subtypes; `or ""` keeps the
+        # worker thread from dying and leaving the job stuck on "running".
+        result_text, cards_mentioned = _extract_cards_mentioned(data.get("result") or "")
         JOBS[job_id].update(
             status="done",
-            result=data.get("result", ""),
+            result=result_text,
+            cards_mentioned=cards_mentioned,
             session_id=data.get("session_id"),
             cost_usd=data.get("total_cost_usd"),
             duration_ms=data.get("duration_ms", int((time.monotonic() - start) * 1000)),
@@ -87,7 +140,7 @@ def start_command(payload: ClaudeCommandIn):
     args = [
         CLAUDE_BIN,
         "-p",
-        payload.prompt,
+        payload.prompt + CARDS_MENTIONED_SUFFIX,
         "--allowedTools",
         "mcp__deckforge__*",
         "--output-format",
@@ -122,6 +175,7 @@ def get_command_status(job_id: str):
     return ClaudeCommandStatusOut(
         status=job["status"],
         result=job.get("result"),
+        cards_mentioned=job.get("cards_mentioned", []),
         session_id=job.get("session_id"),
         cost_usd=job.get("cost_usd"),
         duration_ms=job.get("duration_ms"),

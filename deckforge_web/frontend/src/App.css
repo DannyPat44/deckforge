@@ -55,6 +55,30 @@
   color: white;
 }
 
+.commander-starter {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.commander-starter input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-h);
+}
+
+.commander-starter button {
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: none;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
 .deck-rows {
   display: flex;
   flex-direction: column;
@@ -650,9 +674,33 @@
   background: var(--accent-bg);
 }
 
+.claude-command-history {
+  max-height: 420px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.claude-exchange-prompt {
+  margin-top: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-h);
+  opacity: 0.85;
+  margin-bottom: 4px;
+}
+
 .claude-command-input-row {
   display: flex;
   gap: 8px;
+}
+
+.claude-command-clear {
+  background: none !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-h) !important;
 }
 
 .claude-command-input-row input {
@@ -694,6 +742,42 @@
   margin-top: 6px;
   font-size: 12px;
   opacity: 0.6;
+}
+
+.card-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.card-gallery-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 90px;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+.card-gallery-item img,
+.card-gallery-item .card-thumb-placeholder {
+  width: 90px;
+  height: 125px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.card-gallery-item span {
+  font-size: 11px;
+  color: var(--text-h);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
 }
 
 /* Import modal */

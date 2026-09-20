@@ -93,6 +93,7 @@ class ClaudeCommandStatusOut(BaseModel):
     status: str  # "running" | "done" | "cancelled"
     elapsed_seconds: Optional[float] = None
     result: Optional[str] = None
+    cards_mentioned: list[str] = []
     session_id: Optional[str] = None
     cost_usd: Optional[float] = None
     duration_ms: Optional[int] = None
