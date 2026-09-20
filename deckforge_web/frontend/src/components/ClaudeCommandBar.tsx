@@ -1,81 +1,141 @@
 import { useEffect, useRef, useState } from 'react'
 import { cancelClaudeCommand, getClaudeCommandStatus, startClaudeCommand } from '../api/client'
+import CardGallery from './CardGallery'
 
 interface Props {
   deckContext?: string
   onDone?: () => void
   placeholder?: string
+  initialPrompt?: string
+  autoRun?: boolean
+}
+
+interface Exchange {
+  prompt: string
+  result: string
+  isError: boolean
+  cost: number | null
+  ms: number | null
+  cardsMentioned: string[]
 }
 
 const POLL_INTERVAL_MS = 1500
 
-export default function ClaudeCommandBar({ deckContext, onDone, placeholder }: Props) {
-  const [prompt, setPrompt] = useState('')
-  const [running, setRunning] = useState(false)
+export default function ClaudeCommandBar({
+  deckContext,
+  onDone,
+  placeholder,
+  initialPrompt,
+  autoRun,
+}: Props) {
+  const [prompt, setPrompt] = useState(initialPrompt ?? '')
+  const [history, setHistory] = useState<Exchange[]>([])
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null)
   const [elapsed, setElapsed] = useState(0)
-  const [result, setResult] = useState<string | null>(null)
-  const [meta, setMeta] = useState<{ cost: number | null; ms: number | null } | null>(null)
-  const [isError, setIsError] = useState(false)
   const [sessionId, setSessionId] = useState<string | undefined>(undefined)
   const jobIdRef = useRef<string | null>(null)
   const pollTimer = useRef<number | undefined>(undefined)
+  const historyEndRef = useRef<HTMLDivElement>(null)
+  const autoRanRef = useRef(false)
 
   useEffect(() => () => window.clearTimeout(pollTimer.current), [])
 
-  const poll = (jobId: string) => {
+  // Fires once on mount only: the bar is remounted (via `key`) for each new
+  // seeded prompt, so re-running on dependency changes would double-submit.
+  useEffect(() => {
+    if (autoRun && initialPrompt?.trim() && !autoRanRef.current) {
+      autoRanRef.current = true
+      run()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    historyEndRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [history, pendingPrompt])
+
+  const poll = (jobId: string, displayPrompt: string) => {
     pollTimer.current = window.setTimeout(async () => {
       if (jobIdRef.current !== jobId) return // superseded/cancelled
       try {
         const status = await getClaudeCommandStatus(jobId)
         if (status.status === 'running') {
           setElapsed(status.elapsed_seconds ?? 0)
-          poll(jobId)
+          poll(jobId, displayPrompt)
           return
         }
-        setResult(status.result ?? '')
-        setIsError(status.is_error)
-        setMeta({ cost: status.cost_usd ?? null, ms: status.duration_ms ?? null })
+        setHistory((h) => [
+          ...h,
+          {
+            prompt: displayPrompt,
+            result: status.result ?? '',
+            isError: status.is_error,
+            cost: status.cost_usd ?? null,
+            ms: status.duration_ms ?? null,
+            cardsMentioned: status.cards_mentioned ?? [],
+          },
+        ])
         if (status.session_id) setSessionId(status.session_id)
-        setRunning(false)
         jobIdRef.current = null
+        setPendingPrompt(null)
         if (!status.is_error) onDone?.()
       } catch (e) {
-        setResult((e as Error).message)
-        setIsError(true)
-        setRunning(false)
+        setHistory((h) => [
+          ...h,
+          {
+            prompt: displayPrompt,
+            result: (e as Error).message,
+            isError: true,
+            cost: null,
+            ms: null,
+            cardsMentioned: [],
+          },
+        ])
         jobIdRef.current = null
+        setPendingPrompt(null)
       }
     }, POLL_INTERVAL_MS)
   }
 
   const run = async () => {
-    if (!prompt.trim() || running) return
-    setRunning(true)
-    setResult(null)
+    if (!prompt.trim() || pendingPrompt) return
+    const displayPrompt = prompt.trim()
+    setPendingPrompt(displayPrompt)
     setElapsed(0)
+    setPrompt('')
     try {
       const fullPrompt = deckContext
-        ? `Regarding the deck named "${deckContext}" in deckforge: ${prompt}`
-        : prompt
+        ? `Regarding the deck named "${deckContext}" in deckforge: ${displayPrompt}`
+        : displayPrompt
       const { job_id } = await startClaudeCommand(fullPrompt, sessionId)
       jobIdRef.current = job_id
-      setPrompt('')
-      poll(job_id)
+      poll(job_id, displayPrompt)
     } catch (e) {
-      setResult((e as Error).message)
-      setIsError(true)
-      setRunning(false)
+      setHistory((h) => [
+        ...h,
+        {
+          prompt: displayPrompt,
+          result: (e as Error).message,
+          isError: true,
+          cost: null,
+          ms: null,
+          cardsMentioned: [],
+        },
+      ])
+      setPendingPrompt(null)
     }
   }
 
   const cancel = async () => {
     const jobId = jobIdRef.current
-    if (!jobId) return
+    if (!jobId || !pendingPrompt) return
     window.clearTimeout(pollTimer.current)
     jobIdRef.current = null
-    setRunning(false)
-    setResult('Cancelled.')
-    setIsError(true)
+    setHistory((h) => [
+      ...h,
+      { prompt: pendingPrompt, result: 'Cancelled.', isError: true, cost: null, ms: null, cardsMentioned: [] },
+    ])
+    setPendingPrompt(null)
     try {
       await cancelClaudeCommand(jobId)
     } catch {
@@ -83,41 +143,64 @@ export default function ClaudeCommandBar({ deckContext, onDone, placeholder }: P
     }
   }
 
+  const clearConversation = () => {
+    setHistory([])
+    setSessionId(undefined)
+  }
+
   return (
     <div className="claude-command-bar">
+      {(history.length > 0 || pendingPrompt) && (
+        <div className="claude-command-history">
+          {history.map((ex, i) => (
+            <div className="claude-exchange" key={i}>
+              <p className="claude-exchange-prompt">{ex.prompt}</p>
+              <div className={`claude-command-result ${ex.isError ? 'error' : ''}`}>
+                <p>{ex.result}</p>
+                {(ex.cost != null || ex.ms != null) && (
+                  <p className="claude-command-meta">
+                    {ex.ms != null && `${(ex.ms / 1000).toFixed(1)}s`}
+                    {ex.cost != null && ` · $${ex.cost.toFixed(3)}`}
+                  </p>
+                )}
+              </div>
+              <CardGallery names={ex.cardsMentioned} />
+            </div>
+          ))}
+          {pendingPrompt && (
+            <div className="claude-exchange">
+              <p className="claude-exchange-prompt">{pendingPrompt}</p>
+              <p className="claude-command-hint">
+                Claude is working on it — {Math.floor(elapsed)}s elapsed. Large requests (building
+                or importing a whole deck) can take a few minutes.
+              </p>
+            </div>
+          )}
+          <div ref={historyEndRef} />
+        </div>
+      )}
+
       <div className="claude-command-input-row">
         <input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && run()}
           placeholder={placeholder ?? 'Ask Claude — e.g. "add 4 Lightning Bolt to mainboard"'}
-          disabled={running}
+          disabled={!!pendingPrompt}
         />
-        {running ? (
+        {pendingPrompt ? (
           <button onClick={cancel}>Cancel</button>
         ) : (
           <button onClick={run} disabled={!prompt.trim()}>
             Run
           </button>
         )}
+        {history.length > 0 && !pendingPrompt && (
+          <button className="claude-command-clear" onClick={clearConversation} title="Start a new conversation">
+            Clear
+          </button>
+        )}
       </div>
-      {running && (
-        <p className="claude-command-hint">
-          Claude is working on it — {Math.floor(elapsed)}s elapsed. Large requests (building or
-          importing a whole deck) can take a few minutes.
-        </p>
-      )}
-      {result && (
-        <div className={`claude-command-result ${isError ? 'error' : ''}`}>
-          <p>{result}</p>
-          {meta && (meta.cost != null || meta.ms != null) && (
-            <p className="claude-command-meta">
-              {meta.ms != null && `${(meta.ms / 1000).toFixed(1)}s`}
-              {meta.cost != null && ` · $${meta.cost.toFixed(3)}`}
-            </p>
-          )}
-        </div>
-      )}
     </div>
   )
 }
