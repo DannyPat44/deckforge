@@ -16,6 +16,7 @@ export default function DeckEditorView() {
   const [refreshing, setRefreshing] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [showImport, setShowImport] = useState(false)
+  const [savingAssembled, setSavingAssembled] = useState(false)
   const [sortMode, setSortMode] = useState<SortMode>('name')
   const [groupMode, setGroupMode] = useState<GroupMode>('type')
   const [previewCard, setPreviewCard] = useState<Card | null>(null)
@@ -123,6 +124,34 @@ export default function DeckEditorView() {
     update((d) => ({ ...d, theme }))
   }
 
+  // Unlike theme/commander this doesn't ride the debounced autosave: a deck
+  // being built in paper is a deliberate statement, so it's written straight
+  // away and the checkbox then shows what the server actually stored. Note
+  // that `assembled` is the ONE field scheduleSave never sends -- omitted
+  // means "keep the saved value", which is what stops an ordinary edit from
+  // unbuilding a deck a moment after this call sets it.
+  const handleAssembledChange = async (assembled: boolean) => {
+    if (!deck) return
+    // This save carries everything the pending autosave would have, so drop it
+    // rather than let a redundant write land behind us.
+    window.clearTimeout(saveTimer.current)
+    setSavingAssembled(true)
+    try {
+      const saved = await saveDeck(name, {
+        main: deck.main.map(({ name, qty, tags }) => ({ name, qty, tags })),
+        side: deck.side.map(({ name, qty, tags }) => ({ name, qty, tags })),
+        theme: deck.theme,
+        commander: deck.commander,
+        assembled,
+      })
+      setDeck((prev) => (prev ? { ...prev, assembled: saved.assembled } : prev))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSavingAssembled(false)
+    }
+  }
+
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
@@ -162,6 +191,20 @@ export default function DeckEditorView() {
           onChange={(e) => handleThemeChange(e.target.value)}
           placeholder="Theme / archetype"
         />
+        <label className="assembled-toggle">
+          <input
+            type="checkbox"
+            checked={deck.assembled}
+            disabled={savingAssembled}
+            onChange={(e) => handleAssembledChange(e.target.checked)}
+          />
+          <span className="assembled-toggle-text">
+            Built in paper
+            <span className="assembled-hint">
+              Purchase planning counts these cards as already sleeved
+            </span>
+          </span>
+        </label>
         <button onClick={handleRefresh} disabled={refreshing}>
           {refreshing ? 'Refreshing…' : 'Refresh prices'}
         </button>

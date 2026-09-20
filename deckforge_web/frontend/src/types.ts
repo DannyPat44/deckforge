@@ -39,6 +39,10 @@ export interface Deck {
   name: string
   theme: string
   commander?: string | null
+  // Physically built and sleeved. The API always sends this (DeckOut defaults
+  // it to false), so it is required here even though a deck file spells "not
+  // assembled" as the key simply being absent.
+  assembled: boolean
   main: DeckLine[]
   side: DeckLine[]
 }
@@ -48,6 +52,7 @@ export interface DeckSummary {
   theme: string
   main_count: number
   side_count: number
+  assembled: boolean
 }
 
 export type BoardName = 'main' | 'side'

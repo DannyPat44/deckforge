@@ -101,6 +101,11 @@ export default function DeckListView() {
           <div key={d.name} className="deck-row" onClick={() => navigate(`/decks/${encodeURIComponent(d.name)}`)}>
             <div>
               <strong>{d.name}</strong>
+              {d.assembled && (
+                <span className="deck-built-badge" title="Built in paper — these cards are sleeved">
+                  Built
+                </span>
+              )}
               {d.theme && <span className="deck-theme"> — {d.theme}</span>}
             </div>
             <div className="deck-row-right">
