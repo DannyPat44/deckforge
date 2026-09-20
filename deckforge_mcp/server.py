@@ -38,9 +38,17 @@ from deckforge_shared.storage import (
     _load_deck_raw,
     _save_deck_raw,
     _collection_path,
+    _collection_key,
     _load_collection,
     _save_collection,
     carry_forward_on_import,
+    deck_links,
+    set_deck_moxfield_id,
+    forget_deck_link,
+    rename_deck,
+    collection_links,
+    set_collection_source,
+    forget_collection_link,
 )
 from deckforge_shared.scryfall_common import SCRYFALL_BASE, REQUEST_HEADERS, _simplify_card
 from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text, _primary_face
@@ -119,45 +127,37 @@ def _carry_forward_onto_import(save_as: str, deck: dict) -> dict:
 # ---------------------------------------------------------------------
 # Moxfield
 # ---------------------------------------------------------------------
-@mcp.tool()
-def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
-    """
-    Fetches a public deck directly from Moxfield's API by URL or deck ID.
+MOXFIELD_API_BASE = "https://api2.moxfield.com"
+MOXFIELD_DECK_TIMEOUT = 15
 
-    Moxfield keeps a Commander deck's commander in its own "commanders"
-    board, separate from the mainboard, so the commander has to be pulled in
-    explicitly or a 100-card deck imports as 99 cards with no commander.
-    The commander(s) are prepended to "main" tagged "commander", and also set
-    as the deck's top-level "commander" field (a name, or a list of names for
-    partners — the same shapes deck_save and the export read).
 
-    A "companions" board is imported into the sideboard, which is where a
-    Companion lives in a decklist. The maybeboard is deliberately NOT
-    imported: it isn't part of the deck.
+def _moxfield_id_from(url_or_id: str) -> str:
+    """The id at the end of a Moxfield URL, or a bare id handed back as-is."""
+    return (
+        str(url_or_id or "").strip().rstrip("/").split("?")[0].split("#")[0].split("/")[-1]
+    )
 
-    Returns {"name", "main", "side", "commander", "main_count", "side_count",
-    "commander_count"} — check main_count against what Moxfield shows (100
-    for a Commander deck) to be sure nothing was dropped.
-    If save_as is given, also saves it as a local deck under that name.
-    If Moxfield is unreachable, raises an error — fall back to pasting the
-    deck's text export into import_decklist instead.
 
-    Re-importing over a deck that already exists KEEPS the work done here
-    that Moxfield knows nothing about: the deck's theme, its assembled flag,
-    and every per-card tag, matched by card name (never by position, so
-    Moxfield's ordering can't scatter one card's tags onto another). A card
-    that has left the deck loses its tags and a new card arrives untagged.
-    Moxfield's own commander wins; a deck with no commanders board keeps the
-    saved one rather than clearing it. The save reports what happened:
-    "overwrote_existing_deck", "tagged_cards_preserved",
-    "tagged_cards_dropped", "dropped_tagged_cards", "new_cards_untagged",
-    and the saved "theme"/"commander"/"assembled" — so a refresh that
-    dropped tags is visible instead of silent. Say so when it's non-zero.
-    """
-    deck_id = url_or_id.strip().rstrip("/").split("/")[-1]
-    res = requests.get(f"https://api2.moxfield.com/v2/decks/all/{deck_id}", timeout=15, headers=REQUEST_HEADERS)
+def _fetch_moxfield_deck(deck_id: str, session=None, timeout: float = MOXFIELD_DECK_TIMEOUT) -> dict:
+    """One GET of one deck. Raises for any non-2xx, and never retries: the
+    API is unofficial, and a retry loop against someone else's service is how
+    a personal tool turns into a problem for them."""
+    getter = session.get if session is not None else requests.get
+    res = getter(
+        f"{MOXFIELD_API_BASE}/v2/decks/all/{deck_id}",
+        timeout=timeout,
+        headers=REQUEST_HEADERS,
+    )
     res.raise_for_status()
-    data = res.json()
+    return res.json()
+
+
+def _moxfield_deck_result(data: dict, deck_id: str = "") -> dict:
+    """
+    Turns an api2 deck payload into the {"name", "main", "side", "commander",
+    counts, "moxfield_id"} shape both moxfield_fetch_deck and moxfield_sync
+    hand around. Pure: it reads the payload and writes nothing.
+    """
 
     def to_list(board, tags=None):
         out = []
@@ -196,7 +196,7 @@ def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
             side.append(companion)
 
     commander = _normalize_commander([c["name"] for c in commanders if c.get("name")])
-    result = {
+    return {
         "name": data.get("name", "Moxfield Import"),
         "main": main,
         "side": side,
@@ -204,15 +204,75 @@ def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
         "main_count": sum(c["qty"] for c in main),
         "side_count": sum(c["qty"] for c in side),
         "commander_count": len(commanders),
+        # publicId is the id a share link carries and the one the deck search
+        # lists, so it is the id a sync can match on. Falling back to the id
+        # asked for keeps a payload that omits it from being unlinkable.
+        "moxfield_id": str(data.get("publicId") or deck_id or "").strip(),
     }
+
+
+def _deck_from_moxfield_result(result: dict, name: str) -> dict:
+    """The saved-deck dict for an imported Moxfield deck, in the key order the
+    deck files already use: main, side, theme, name, then commander."""
+    deck = {"main": result["main"], "side": result["side"], "theme": "", "name": name}
+    if result.get("commander") is not None:
+        # A deck with no commanders board gets no such field, keeping the
+        # shape of every non-Commander deck exactly as it was.
+        deck["commander"] = result["commander"]
+    return deck
+
+
+@mcp.tool()
+def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
+    """
+    Fetches a public deck directly from Moxfield's API by URL or deck ID.
+
+    Moxfield keeps a Commander deck's commander in its own "commanders"
+    board, separate from the mainboard, so the commander has to be pulled in
+    explicitly or a 100-card deck imports as 99 cards with no commander.
+    The commander(s) are prepended to "main" tagged "commander", and also set
+    as the deck's top-level "commander" field (a name, or a list of names for
+    partners — the same shapes deck_save and the export read).
+
+    A "companions" board is imported into the sideboard, which is where a
+    Companion lives in a decklist. The maybeboard is deliberately NOT
+    imported: it isn't part of the deck.
+
+    Returns {"name", "main", "side", "commander", "main_count", "side_count",
+    "commander_count", "moxfield_id"} — check main_count against what Moxfield
+    shows (100 for a Commander deck) to be sure nothing was dropped.
+    If save_as is given, also saves it as a local deck under that name, and
+    records that deck's Moxfield publicId so moxfield_sync can find it again
+    by id after either side is renamed. Importing a deck that the deck search
+    does not list (Moxfield's listing is not reliably complete) is how that
+    deck gets linked, after which a sync fetches it by id regardless.
+    If Moxfield is unreachable, raises an error — fall back to pasting the
+    deck's text export into import_decklist instead.
+
+    Re-importing over a deck that already exists KEEPS the work done here
+    that Moxfield knows nothing about: the deck's theme, its assembled flag,
+    and every per-card tag, matched by card name (never by position, so
+    Moxfield's ordering can't scatter one card's tags onto another). A card
+    that has left the deck loses its tags and a new card arrives untagged.
+    Moxfield's own commander wins; a deck with no commanders board keeps the
+    saved one rather than clearing it. The save reports what happened:
+    "overwrote_existing_deck", "tagged_cards_preserved",
+    "tagged_cards_dropped", "dropped_tagged_cards", "new_cards_untagged",
+    and the saved "theme"/"commander"/"assembled" — so a refresh that
+    dropped tags is visible instead of silent. Say so when it's non-zero.
+    """
+    deck_id = _moxfield_id_from(url_or_id)
+    data = _fetch_moxfield_deck(deck_id)
+    result = _moxfield_deck_result(data, deck_id)
     if save_as:
-        deck = {"main": main, "side": side, "theme": "", "name": save_as}
-        if commander is not None:
-            # A deck with no commanders board gets no such field, keeping the
-            # shape of every non-Commander deck exactly as it was.
-            deck["commander"] = commander
+        deck = _deck_from_moxfield_result(result, save_as)
         result.update(_carry_forward_onto_import(save_as, deck))
         _save_deck_raw(save_as, deck)
+        # The stable key a later moxfield_sync matches on, recorded at the one
+        # moment we are certain which Moxfield deck this local deck is. Kept
+        # beside the deck rather than inside it -- see deckforge_shared.storage.
+        if result["moxfield_id"]:
+            set_deck_moxfield_id(save_as, result["moxfield_id"], moxfield_name=result["name"])
         result["saved"] = save_as
         result["theme"] = deck.get("theme", "")
         result["commander"] = deck.get("commander")
@@ -338,6 +398,10 @@ def moxfield_fetch_collection(url_or_id: str, collection_name: str) -> dict:
         for k, total in totals.items()
     ]
     _save_collection(entries, collection_name)
+    # A stored collection is a bare list of cards: nothing in it says where it
+    # came from, so without this a re-pull would have to be told the link
+    # again every time -- and moxfield_sync could not re-pull it at all.
+    set_collection_source(collection_name, url_or_id.strip(), moxfield_id=collection_id)
 
     total_copies = sum(e["qty"] for e in entries)
     result = {
@@ -362,6 +426,574 @@ def moxfield_fetch_collection(url_or_id: str, collection_name: str) -> dict:
             "Say so before building a purchase list on it."
         )
     return result
+
+
+# ---------------------------------------------------------------------
+# Moxfield sync
+# ---------------------------------------------------------------------
+# What a sync has to survive, and why it is built the way it is:
+#
+#   * THE DECK LISTING IS NOT COMPLETE. api2's deck search with
+#     authorUserNames returns this account's public decks -- but at least one
+#     public deck ("Mishra Eminent One", NL_uTFT9IUyYxgs2y6rSNg) is
+#     reproducibly absent from it while a direct fetch of that id returns 200
+#     and visibility "public". A sync that treated the listing as the truth
+#     would call that deck deleted. So the listing is only ever a source of
+#     CANDIDATES, never of absences, and nothing here deletes anything.
+#   * authorUserNames IS the filter that works. `owner=` is silently ignored
+#     and hands back Moxfield's global search (totalResults ~10000), so every
+#     listed row is checked against the requested user before it is touched:
+#     a filter that stops working must not import 100 strangers' decks.
+#   * NAMES ARE NOT KEYS. Moxfield holds 'You sure about that? ' (trailing
+#     space) where this box holds 'You Sure about that?', and either side can
+#     be renamed at any time. Decks are matched on the Moxfield publicId
+#     recorded at import; a name match is used ONCE, to backfill an id onto a
+#     deck imported before ids were recorded.
+MOXFIELD_SEARCH_URL = f"{MOXFIELD_API_BASE}/v2/decks/search"
+MOXFIELD_SYNC_DELAY = 1.0          # seconds between requests
+MOXFIELD_SYNC_LIST_TIMEOUT = 20
+MOXFIELD_SYNC_LIST_PAGE_SIZE = 100
+MOXFIELD_SYNC_LIST_MAX_PAGES = 5   # 500 decks; a stop, not an expectation
+
+
+def _deck_name_key(name) -> str:
+    """The key two deck names are compared by: case-folded, with leading,
+    trailing and repeated whitespace collapsed. Used only for the one-time
+    backfill of an id onto a deck imported before ids were recorded."""
+    return " ".join(str(name or "").split()).casefold()
+
+
+def _http_error_text(exc: Exception) -> str:
+    """A one-line reason for a per-item failure report.
+
+    A private or deleted deck is a status code, not a puzzle: it is reported
+    and skipped. Nothing here logs in, retries or works around a block.
+    """
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if status in (401, 403):
+        return f"HTTP {status}: not public (private or unlisted) — skipped, nothing changed locally"
+    if status == 404:
+        return f"HTTP {status}: no such deck on Moxfield — skipped, the local deck is left untouched"
+    if status is not None:
+        return f"HTTP {status} from Moxfield — skipped, the local deck is left untouched"
+    return f"{type(exc).__name__}: {exc}"
+
+
+def _moxfield_list_user_decks(user: str, session, pace) -> dict:
+    """
+    One page (or a few) of a user's public decks: [{"moxfield_id", "name"}].
+
+    Rows whose author is not the requested user are dropped and counted. That
+    is the guard against the failure mode where the filter stops being
+    honoured and the endpoint answers with its global search instead.
+    """
+    rows, rejected, pages_fetched, total_results, total_pages = [], 0, 0, None, 1
+    for page in range(1, MOXFIELD_SYNC_LIST_MAX_PAGES + 1):
+        pace()
+        res = session.get(
+            MOXFIELD_SEARCH_URL,
+            params={
+                "authorUserNames": user,
+                "pageNumber": page,
+                "pageSize": MOXFIELD_SYNC_LIST_PAGE_SIZE,
+                "sortType": "updated",
+                "sortDirection": "descending",
+            },
+            timeout=MOXFIELD_SYNC_LIST_TIMEOUT,
+            headers=REQUEST_HEADERS,
+        )
+        res.raise_for_status()
+        data = res.json()
+        pages_fetched += 1
+        if page == 1:
+            total_results = data.get("totalResults")
+            try:
+                total_pages = max(1, int(data.get("totalPages") or 1))
+            except (TypeError, ValueError):
+                total_pages = 1
+        page_rows = data.get("data") or []
+        if not page_rows:
+            break
+        for row in page_rows:
+            public_id = str(row.get("publicId") or "").strip()
+            if not public_id:
+                continue
+            author = str((row.get("createdByUser") or {}).get("userName") or "")
+            if author and author.casefold() != user.casefold():
+                rejected += 1
+                continue
+            rows.append({
+                "moxfield_id": public_id,
+                "name": str(row.get("name") or ""),
+                "author": author,
+            })
+        if page >= total_pages:
+            break
+    seen, unique = set(), []
+    for row in rows:
+        if row["moxfield_id"] in seen:
+            continue
+        seen.add(row["moxfield_id"])
+        unique.append(row)
+    return {
+        "decks": unique,
+        "rejected_not_this_user": rejected,
+        "pages_fetched": pages_fetched,
+        "pages_reported": total_pages,
+        "total_results_reported": total_results,
+        "truncated": total_pages > pages_fetched,
+    }
+
+
+def _local_deck_index() -> tuple:
+    """Every saved deck, with the Moxfield id recorded for it (or None)."""
+    links = deck_links()
+    decks, errors = [], []
+    for path in sorted(DECKS_DIR.glob("*.json")):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError) as exc:
+            errors.append({"deck_file": path.name, "error": f"unreadable, skipped: {exc}"})
+            continue
+        decks.append({
+            "name": data.get("name") or path.stem,
+            "path": path,
+            "deck": data,
+            "moxfield_id": (links.get(path.stem) or {}).get("moxfield_id") or None,
+            "seen": False,
+        })
+    return decks, errors
+
+
+def _sync_one_deck(cand, local, session, pace, dry_run):
+    """
+    Fetches one Moxfield deck and writes it over the local deck it belongs to
+    (or saves it as a new one). Returns the report entry for it.
+
+    Raises nothing the caller has to handle: a failure comes back as an entry
+    with status "failed", so one unreachable deck never ends the run.
+    """
+    mox_id = cand["moxfield_id"]
+    entry = {
+        "moxfield_id": mox_id,
+        "moxfield_name": None,
+        "local_name": local["name"] if local else None,
+        "status": "failed",
+        "matched_by": cand.get("matched_by") or ("id" if local else "new"),
+        "candidate_source": cand.get("source"),
+    }
+    try:
+        pace()
+        payload = _fetch_moxfield_deck(mox_id, session=session)
+    except Exception as exc:  # noqa: BLE001 -- one deck must not end the run
+        entry["error"] = _http_error_text(exc)
+        return entry
+
+    result = _moxfield_deck_result(payload, mox_id)
+    entry["moxfield_name"] = result["name"]
+    # Moxfield's name wins, but only after stripping: 'You sure about that? '
+    # would otherwise carry a trailing space into a filename.
+    target = str(result["name"] or "").strip() or (local["name"] if local else "")
+    if not target:
+        entry["error"] = "Moxfield gave this deck no usable name — skipped"
+        return entry
+
+    if local is None and _deck_path(target).exists():
+        # Some other local deck already owns that file. Overwriting it would
+        # destroy a deck this sync was never asked to touch.
+        entry["local_name"] = target
+        entry["error"] = (
+            f"a different local deck is already saved as '{target}' — not overwritten. "
+            "Rename one of them, or import this deck with moxfield_fetch_deck(save_as=...)."
+        )
+        return entry
+
+    rename_blocked = None
+    if local is not None and local["name"] != target:
+        # Renaming onto a filename some OTHER local deck owns would write this
+        # deck over that one and then unlink the file it came from -- a silent
+        # loss of a deck this sync was never asked to touch. Moxfield's name
+        # wins, but not at that price: the contents are still updated, the
+        # local name is kept, and the clash is reported.
+        own_path, target_path = _deck_path(local["name"]), _deck_path(target)
+        clash = target_path.exists() and target_path != own_path
+        if clash and own_path.exists():
+            try:
+                clash = not target_path.samefile(own_path)
+            except OSError:
+                clash = True
+        if clash:
+            rename_blocked = (
+                f"Moxfield calls this deck '{target}', but a different local deck is already "
+                f"saved under that name — kept as '{local['name']}' and updated in place. "
+                "Rename one of them to let the sync follow Moxfield."
+            )
+            target = local["name"]
+
+    existing = local["deck"] if local else {}
+    deck = _deck_from_moxfield_result(result, target)
+    carried = carry_forward_on_import(existing, deck)
+
+    renamed_from = local["name"] if (local and local["name"] != target) else None
+    unchanged = bool(existing) and not renamed_from and deck == existing
+
+    if not dry_run and not unchanged:
+        if renamed_from:
+            rename_deck(renamed_from, target)
+        _save_deck_raw(target, deck)
+        set_deck_moxfield_id(target, mox_id, moxfield_name=result["name"])
+    elif not dry_run and unchanged:
+        # Nothing to write, but a deck matched by name still needs its id
+        # recorded or the next sync would have to match by name all over again.
+        set_deck_moxfield_id(target, mox_id, moxfield_name=result["name"])
+
+    entry.update({
+        "local_name": target,
+        "status": (
+            "added" if local is None
+            else "renamed" if renamed_from
+            else "unchanged" if unchanged
+            else "updated"
+        ),
+        "content_changed": not unchanged,
+        "main_count": result["main_count"],
+        "side_count": result["side_count"],
+        "commander": deck.get("commander"),
+        "theme": deck.get("theme", ""),
+        "assembled": bool(deck.get("assembled")),
+        "tagged_cards_preserved": carried["tagged_cards_preserved"],
+        "tagged_cards_dropped": carried["tagged_cards_dropped"],
+        "dropped_tagged_cards": carried["dropped_tagged_cards"],
+        "new_cards_untagged": carried["new_cards_untagged"],
+    })
+    if renamed_from:
+        entry["renamed_from"] = renamed_from
+    if rename_blocked:
+        entry["rename_blocked"] = rename_blocked
+    return entry
+
+
+def _sync_decks(user, session, pace, dry_run, extra_deck_ids):
+    decks, errors = _local_deck_index()
+    by_id = {d["moxfield_id"]: d for d in decks if d["moxfield_id"]}
+    by_name = {}
+    for d in decks:
+        by_name.setdefault(_deck_name_key(d["name"]), []).append(d)
+
+    listing = {"decks": [], "rejected_not_this_user": 0, "pages_fetched": 0,
+               "pages_reported": 0, "total_results_reported": None, "truncated": False}
+    listing_error = None
+    if user:
+        try:
+            listing = _moxfield_list_user_decks(user, session, pace)
+        except Exception as exc:  # noqa: BLE001
+            listing_error = _http_error_text(exc)
+            errors.append({"listing": user, "error": listing_error})
+
+    # Candidates, in order: what the listing named, then every local deck that
+    # carries an id (the listing is not to be trusted for absences), then
+    # anything the caller asked for by hand.
+    candidates, seen_ids = [], set()
+
+    def add_candidate(mox_id, name=None, source="listing"):
+        mox_id = str(mox_id or "").strip()
+        if not mox_id or mox_id in seen_ids:
+            return
+        seen_ids.add(mox_id)
+        candidates.append({"moxfield_id": mox_id, "name": name, "source": source})
+
+    for row in listing["decks"]:
+        add_candidate(row["moxfield_id"], row["name"], "listing")
+    for d in decks:
+        if d["moxfield_id"]:
+            add_candidate(d["moxfield_id"], None, "local link (not in the listing)")
+    for raw in (extra_deck_ids or []):
+        add_candidate(_moxfield_id_from(raw), None, "requested by hand")
+
+    buckets = {"added": [], "updated": [], "renamed": [], "unchanged": [], "failed": []}
+    backfilled = []
+    for cand in candidates:
+        local = by_id.get(cand["moxfield_id"])
+        if local is not None:
+            cand["matched_by"] = "id"
+        elif cand.get("name"):
+            # The one place a name is used as a key: adopting an id onto a
+            # deck imported before ids were recorded. Only decks that carry no
+            # id are eligible, and only an unambiguous single match counts.
+            pool = [d for d in by_name.get(_deck_name_key(cand["name"]), []) if not d["moxfield_id"]]
+            if len(pool) == 1:
+                local = pool[0]
+                cand["matched_by"] = "name (id backfilled)"
+                backfilled.append({"local_name": local["name"],
+                                   "moxfield_id": cand["moxfield_id"],
+                                   "moxfield_name": cand["name"]})
+            elif len(pool) > 1:
+                buckets["failed"].append({
+                    "moxfield_id": cand["moxfield_id"],
+                    "moxfield_name": cand["name"],
+                    "local_name": None,
+                    "status": "failed",
+                    "matched_by": "ambiguous",
+                    "error": (
+                        f"{len(pool)} local decks are named '{cand['name']}' and none carries a "
+                        "Moxfield id — refusing to guess. Import one with "
+                        "moxfield_fetch_deck(save_as=...) to link it."
+                    ),
+                })
+                continue
+        if local is not None:
+            local["seen"] = True
+            by_id[cand["moxfield_id"]] = local
+
+        entry = _sync_one_deck(cand, local, session, pace, dry_run)
+        if entry["status"] == "added" and not dry_run:
+            # A newly added deck exists from here on, so a second candidate
+            # with the same name can't quietly overwrite it.
+            decks.append({"name": entry["local_name"], "path": _deck_path(entry["local_name"]),
+                          "deck": {}, "moxfield_id": cand["moxfield_id"], "seen": True})
+        buckets[entry["status"]].append(entry)
+
+    local_only = []
+    for d in decks:
+        if d["seen"]:
+            continue
+        local_only.append({
+            "name": d["name"],
+            "moxfield_id": d["moxfield_id"],
+            "reason": (
+                "no Moxfield id recorded and no deck of that name in the listing"
+                if not d["moxfield_id"] else "not reached this run"
+            ),
+            "left_untouched": True,
+        })
+
+    return {
+        "listed_on_moxfield": len(listing["decks"]),
+        "listing_total_results_reported": listing["total_results_reported"],
+        "listing_pages_fetched": listing["pages_fetched"],
+        "listing_pages_reported": listing["pages_reported"],
+        "listing_rows_rejected_wrong_author": listing["rejected_not_this_user"],
+        "listing_truncated": listing["truncated"],
+        "listing_error": listing_error,
+        "candidates_tried": len(candidates),
+        "ids_backfilled_by_name": backfilled,
+        "added": buckets["added"],
+        "updated": buckets["updated"],
+        "renamed": buckets["renamed"],
+        "unchanged": buckets["unchanged"],
+        "failed": buckets["failed"],
+        "local_only": local_only,
+        "errors": errors,
+    }
+
+
+def _moxfield_collection_probe(collection_id, session):
+    """Page 1 of a collection: enough to prove it is reachable and to read
+    Moxfield's own totals, without walking (and without writing) anything.
+    That is all a dry run needs, and it costs one request instead of ~63."""
+    res = session.get(
+        f"{MOXFIELD_API_BASE}/v1/collections/{collection_id}",
+        params={"pageNumber": 1, "pageSize": MOXFIELD_COLLECTION_PAGE_SIZE},
+        timeout=30,
+        headers=REQUEST_HEADERS,
+    )
+    if res.status_code in (401, 403, 404):
+        raise ValueError(
+            f"Moxfield returned {res.status_code} for collection '{collection_id}'. "
+            "It is probably private or no longer shared."
+        )
+    res.raise_for_status()
+    return res.json()
+
+
+def _sync_collections(session, pace, dry_run, collection_sources):
+    overrides = {}
+    for name, source in (collection_sources or {}).items():
+        if str(source or "").strip():
+            overrides[_collection_key(str(name))] = {"name": str(name), "source": str(source).strip()}
+
+    links = collection_links()
+    stored = {path.stem: path for path in sorted(COLLECTIONS_DIR.glob("*.json"))}
+
+    targets = []
+    for stem, path in stored.items():
+        override = overrides.get(stem)
+        link = links.get(stem) or {}
+        source = (override or {}).get("source") or link.get("source")
+        targets.append({"name": (override or {}).get("name") or link.get("collection_name") or stem,
+                        "source": source, "stored": True})
+    for stem, override in overrides.items():
+        if stem not in stored:
+            targets.append({"name": override["name"], "source": override["source"], "stored": False})
+
+    synced, skipped, failed = [], [], []
+    for target in sorted(targets, key=lambda t: t["name"]):
+        name, source = target["name"], target["source"]
+        if not source:
+            skipped.append({
+                "collection": name,
+                "reason": (
+                    "no Moxfield source recorded — it was imported from a CSV, or stored before "
+                    "sources were recorded. Re-run moxfield_fetch_collection(<share link>, "
+                    f"'{name}') once to link it, or pass collection_sources={{'{name}': '<link>'}}."
+                ),
+                "local_unique_cards": len(_load_collection(name)),
+                "left_untouched": True,
+            })
+            continue
+        collection_id = _moxfield_id_from(source)
+        local_entries = _load_collection(name)
+        try:
+            if dry_run:
+                pace()
+                page = _moxfield_collection_probe(collection_id, session)
+                synced.append({
+                    "collection": name,
+                    "moxfield_id": collection_id,
+                    "source": source,
+                    "would_replace": True,
+                    "local_unique_cards": len(local_entries),
+                    "local_total_copies": sum(e.get("qty", 0) for e in local_entries),
+                    "rows_reported": page.get("totalResults"),
+                    "copies_reported": page.get("totalOverall"),
+                    "pages_to_walk": page.get("totalPages"),
+                    "note": "dry run: read page 1 only, wrote nothing",
+                })
+            else:
+                pace()
+                result = moxfield_fetch_collection(source, name)
+                result["previous_unique_cards"] = len(local_entries)
+                result["source"] = source
+                synced.append(result)
+        except Exception as exc:  # noqa: BLE001 -- one collection must not end the run
+            failed.append({
+                "collection": name,
+                "source": source,
+                "error": _http_error_text(exc),
+                "left_untouched": True,
+            })
+    return {"synced": synced, "skipped": skipped, "failed": failed}
+
+
+@mcp.tool()
+def moxfield_sync(
+    user: str,
+    dry_run: bool = False,
+    include_decks: bool = True,
+    include_collections: bool = True,
+    extra_deck_ids: Optional[list] = None,
+    collection_sources: Optional[dict] = None,
+    request_delay: float = MOXFIELD_SYNC_DELAY,
+) -> dict:
+    """
+    Pulls a Moxfield account's public decks, and every stored collection that
+    knows where it came from, down onto the local deck box in one pass.
+
+    NOTHING IS EVER DELETED. A sync only adds and updates. A local deck that
+    Moxfield does not offer comes back under "local_only" and is not touched
+    at all — Moxfield's own deck listing is demonstrably incomplete (a public
+    deck of this account's is reproducibly missing from it while a direct
+    fetch of its id returns 200), so "absent from the listing" is never taken
+    to mean "deleted".
+
+    Decks are matched on the Moxfield publicId recorded when they were
+    imported, NOT on name, so a rename on either side is followed rather than
+    creating a duplicate. A deck imported before ids were recorded is linked
+    once by name (case- and whitespace-insensitive, unambiguous matches only)
+    and matched by id from then on. A local deck that carries an id is
+    re-fetched by that id every run whether or not the listing mentions it,
+    which is what keeps an unlisted-but-public deck in sync.
+
+    Moxfield's name wins on a conflict, with leading/trailing whitespace
+    stripped — Moxfield holds 'You sure about that? ' where this box holds
+    'You Sure about that?', and that trailing space must not become part of a
+    filename. Every rename is reported under "renamed" with "renamed_from".
+    Theme, per-card tags and the assembled flag survive a sync exactly as
+    they do a re-import (see moxfield_fetch_deck), and each deck's entry
+    reports tagged_cards_preserved / tagged_cards_dropped.
+
+    dry_run=True reports precisely what would change and WRITES NOTHING: no
+    deck file, no collection file, not even a recorded id. For collections it
+    reads only page 1 of each, enough to report reachability and Moxfield's
+    own row counts without walking a 60-page collection to throw the result
+    away.
+
+    user is the Moxfield username whose public decks to sync (the listing
+    filter that works is authorUserNames; `owner=` is silently ignored and
+    answers with Moxfield's global search, so every row returned is checked
+    against this name before it is touched).
+
+    extra_deck_ids pulls specific decks in by id or URL even if the listing
+    omits them — the way to bring an unlisted public deck under sync the
+    first time. collection_sources is {collection_name: share link}, for
+    collections stored before sources were recorded or imported from a CSV;
+    a collection with no source is reported under "skipped", never guessed.
+
+    Requests are paced (request_delay seconds apart, one listing request plus
+    one per deck, and a collection walk is one request per 100 rows), never
+    retried in a loop, and always time-limited. A failure on one deck or one
+    collection is reported in place and the run carries on. A private deck is
+    a reported skip; this never authenticates as anyone or works around a
+    block.
+    """
+    user = str(user or "").strip()
+    if include_decks and not user:
+        raise ValueError(
+            "user is required: the Moxfield username whose public decks to sync "
+            "(e.g. moxfield_sync('DannyPat44')). Pass include_decks=False to sync "
+            "collections only."
+        )
+    try:
+        delay = max(0.0, float(request_delay))
+    except (TypeError, ValueError):
+        delay = MOXFIELD_SYNC_DELAY
+
+    session = requests.Session()
+    counter = {"requests": 0}
+
+    def pace():
+        """Spaces requests out. Moxfield's API is unofficial and this is
+        someone else's service: the pause comes before every request after
+        the first, whatever the outcome of the last one."""
+        if counter["requests"]:
+            time.sleep(delay)
+        counter["requests"] += 1
+
+    report = {
+        "user": user,
+        "dry_run": bool(dry_run),
+        "request_delay_seconds": delay,
+    }
+    if include_decks:
+        report["decks"] = _sync_decks(user, session, pace, dry_run, extra_deck_ids)
+    if include_collections:
+        report["collections"] = _sync_collections(session, pace, dry_run, collection_sources)
+    report["requests_made"] = counter["requests"]
+
+    decks = report.get("decks") or {}
+    collections = report.get("collections") or {}
+    if include_collections and not dry_run:
+        # The collection walk pages internally; count what it actually did.
+        for row in collections.get("synced", []):
+            pages = row.get("pages_fetched")
+            if isinstance(pages, int) and pages > 1:
+                report["requests_made"] += pages - 1
+    parts = []
+    if include_decks:
+        parts.append(
+            f"{len(decks.get('added', []))} added, {len(decks.get('updated', []))} updated, "
+            f"{len(decks.get('renamed', []))} renamed, {len(decks.get('unchanged', []))} unchanged, "
+            f"{len(decks.get('failed', []))} failed, {len(decks.get('local_only', []))} local-only "
+            "(untouched)"
+        )
+    if include_collections:
+        parts.append(
+            f"collections: {len(collections.get('synced', []))} synced, "
+            f"{len(collections.get('skipped', []))} un-syncable, "
+            f"{len(collections.get('failed', []))} failed"
+        )
+    report["summary"] = ("DRY RUN — nothing written. " if dry_run else "") + "; ".join(parts)
+    return report
 
 
 @mcp.tool()
@@ -516,6 +1148,9 @@ def deck_delete(name: str) -> dict:
     path = _deck_path(name)
     if path.exists():
         path.unlink()
+        # Drop its Moxfield link too, so the id can't later be handed to a
+        # different deck that happens to reuse the filename.
+        forget_deck_link(name)
         return {"deleted": name}
     return {"error": f"No deck named '{name}'."}
 
@@ -663,6 +1298,7 @@ def collection_delete(collection_name: str) -> dict:
     path = _collection_path(collection_name)
     if path.exists():
         path.unlink()
+        forget_collection_link(collection_name)
         return {"deleted": collection_name}
     return {"error": f"No collection named '{collection_name}'."}
 
