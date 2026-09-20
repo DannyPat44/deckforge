@@ -1,6 +1,14 @@
 mcp>=1.2.0
 requests>=2.31.0
 
-# Test suite (see tests/run.sh). Both venvs need it: the suite runs
-# under each, because neither has both `mcp` and `fastapi`.
+# Test suite (see tests/run.sh).
 pytest>=8.0
+
+# Not needed to run the MCP server. It is here so this venv can also import
+# the web backend, which lets the cross-writer tests actually run instead of
+# skipping: those check that the web routes and the MCP tools agree on what
+# an omitted field means in a deck file they both write. That disagreement
+# has caused real data loss here more than once (a commander wiped on save,
+# a Moxfield link inherited by a recreated deck), and it is invisible to any
+# suite that can only import one side at a time.
+fastapi>=0.110
