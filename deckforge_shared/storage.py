@@ -156,3 +156,193 @@ def _load_collection(collection_name: str = DEFAULT_COLLECTION) -> list:
 
 def _save_collection(entries: list, collection_name: str = DEFAULT_COLLECTION) -> None:
     _collection_path(collection_name).write_text(json.dumps(entries, indent=2))
+
+
+# ---------------------------------------------------------------------
+# Moxfield links: the stable key a sync matches on
+# ---------------------------------------------------------------------
+# A local deck stores only what a deck IS (name, cards, theme, commander,
+# assembled) -- nothing that says which Moxfield deck it came from. Name is
+# not a usable key for a sync: Moxfield has 'You sure about that? ' where
+# this box has 'You Sure about that?', and either side can be renamed at any
+# time. So the Moxfield publicId is recorded here, once, at import.
+#
+# It lives in a side index rather than inside the deck's own JSON on purpose:
+#
+#   * the deck file's shape is a contract several things read back
+#     (deck_export_arena/_commander_names, the web GUI's DeckOut, the tests'
+#     saved-key-shape check), and an unexpected key in it is a change to that
+#     contract for a value none of them want;
+#   * the web GUI's deck save rebuilds the deck dict from the fields it knows
+#     and writes it back, so an id kept INSIDE the deck would be silently
+#     dropped the first time someone edited that deck in the browser. The
+#     index is keyed by the deck's FILE, which every writer goes through
+#     unchanged.
+#
+# Losing this file is not a disaster: a sync falls back to matching by
+# normalized name once and re-links what it finds.
+LINKS_PATH = DATA_DIR / "moxfield_links.json"
+
+
+def _empty_links() -> dict:
+    return {"decks": {}, "collections": {}}
+
+
+def _load_links() -> dict:
+    """The whole link index. A missing or corrupt file reads as empty."""
+    try:
+        raw = json.loads(LINKS_PATH.read_text())
+    except (OSError, ValueError):
+        return _empty_links()
+    if not isinstance(raw, dict):
+        return _empty_links()
+    links = _empty_links()
+    for section in ("decks", "collections"):
+        value = raw.get(section)
+        if isinstance(value, dict):
+            links[section] = {
+                str(k): dict(v) for k, v in value.items() if isinstance(v, dict)
+            }
+    return links
+
+
+def _save_links(links: dict) -> None:
+    # Written via a temp file and replaced, so an interrupted write can't
+    # leave a half-written index that reads as "nothing is linked" and sends
+    # the next sync back to matching decks by name.
+    tmp = LINKS_PATH.with_name(LINKS_PATH.name + ".tmp")
+    tmp.write_text(json.dumps(links, indent=2, sort_keys=True))
+    tmp.replace(LINKS_PATH)
+
+
+def _deck_key(name: str) -> str:
+    """The index key for a deck: its file stem, so the same sanitizing that
+    decides which file a name reads decides which link it carries."""
+    return _deck_path(name).stem
+
+
+def _collection_key(collection_name: str) -> str:
+    return _collection_path(collection_name).stem
+
+
+def deck_links() -> dict:
+    """{deck file stem: {"moxfield_id": ..., ...}} for every linked deck."""
+    return _load_links()["decks"]
+
+
+def deck_moxfield_id(name: str):
+    """The Moxfield publicId recorded for a saved deck, or None."""
+    entry = _load_links()["decks"].get(_deck_key(name)) or {}
+    value = entry.get("moxfield_id")
+    return str(value) if value else None
+
+
+def set_deck_moxfield_id(name: str, moxfield_id: str, **extra) -> None:
+    """Records which Moxfield deck a saved deck came from."""
+    moxfield_id = str(moxfield_id or "").strip()
+    if not moxfield_id:
+        return
+    links = _load_links()
+    entry = dict(links["decks"].get(_deck_key(name)) or {})
+    entry["moxfield_id"] = moxfield_id
+    entry["deck_name"] = name
+    entry.update({k: v for k, v in extra.items() if v is not None})
+    links["decks"][_deck_key(name)] = entry
+    _save_links(links)
+
+
+def forget_deck_link(name: str) -> bool:
+    """Drops a deck's link (it was deleted). True if there was one."""
+    links = _load_links()
+    if links["decks"].pop(_deck_key(name), None) is None:
+        return False
+    _save_links(links)
+    return True
+
+
+def collection_links() -> dict:
+    """{collection file stem: {"source": ..., "moxfield_id": ...}}."""
+    return _load_links()["collections"]
+
+
+def collection_source(collection_name: str):
+    """Where a stored collection was fetched from, or None if it was
+    imported from a CSV (or stored before sources were recorded) and so
+    cannot be re-pulled without being told the link."""
+    entry = _load_links()["collections"].get(_collection_key(collection_name))
+    return dict(entry) if entry else None
+
+
+def set_collection_source(collection_name: str, source: str, moxfield_id: str = None) -> None:
+    links = _load_links()
+    entry = {"source": str(source), "collection_name": collection_name}
+    if moxfield_id:
+        entry["moxfield_id"] = str(moxfield_id)
+    links["collections"][_collection_key(collection_name)] = entry
+    _save_links(links)
+
+
+def forget_collection_link(collection_name: str) -> bool:
+    links = _load_links()
+    if links["collections"].pop(_collection_key(collection_name), None) is None:
+        return False
+    _save_links(links)
+    return True
+
+
+def rename_deck(old_name: str, new_name: str) -> dict:
+    """
+    Renames a saved deck, carrying its Moxfield link to the new file.
+
+    The deck's stored "name" is what the rest of the repo reads, and its file
+    name is derived from that, so a rename is a write of the deck under the
+    new name plus removal of the file it used to live in -- and only that
+    file, only when it really is a different file. On a case-insensitive
+    filesystem 'You Sure about that?' and 'You sure about that?' sanitize to
+    the same file, so writing the new one has already rewritten the old one;
+    unlinking then would delete the deck that was just saved. samefile() is
+    what tells those two cases apart.
+    """
+    old_path = _deck_path(old_name)
+    new_path = _deck_path(new_name)
+    deck = _load_deck_raw(old_name)
+    deck["name"] = new_name
+    _save_deck_raw(new_name, deck)
+
+    same_file = False
+    if old_path.exists() and new_path.exists():
+        try:
+            same_file = old_path.samefile(new_path)
+        except OSError:
+            same_file = False
+
+    removed_old_file = False
+    if same_file:
+        if old_path.name != new_path.name:
+            # Same file, different spelling: a case-insensitive filesystem.
+            # Renaming through a temporary name is what actually makes the
+            # file on disk take the new capitalisation, so the link index
+            # (keyed by file stem) and the file agree afterwards.
+            staging = old_path.with_name(old_path.name + ".renaming")
+            old_path.rename(staging)
+            staging.rename(new_path)
+    elif old_path.exists():
+        old_path.unlink()
+        removed_old_file = True
+
+    links = _load_links()
+    entry = links["decks"].pop(_deck_key(old_name), None)
+    if entry is not None:
+        entry = dict(entry)
+        entry["deck_name"] = new_name
+        links["decks"][_deck_key(new_name)] = entry
+        _save_links(links)
+
+    return {
+        "from": old_name,
+        "to": new_name,
+        "old_path": str(old_path),
+        "new_path": str(new_path),
+        "removed_old_file": removed_old_file,
+        "same_file": same_file,
+    }

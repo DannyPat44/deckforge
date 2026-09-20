@@ -84,6 +84,9 @@ Three ways in, pick based on what the person gives you:
 - **Moxfield URL or deck ID** → `moxfield_fetch_deck`. If it fails (Moxfield
   occasionally rate-limits or changes response shape), ask the person to
   paste the deck's text export instead and fall through to the next option.
+  A `save_as` import also records that deck's Moxfield id, which is what
+  later lets `moxfield_sync` find it again after either side is renamed —
+  see "Syncing everything from Moxfield" below.
 - **Pasted decklist text** (Arena export, Moxfield text/MTGO export, or a
   plain "qty name" list) → `import_decklist`. This one parser handles all
   three formats, including set codes like `(MKC) 4` and foil markers `*F*`.
@@ -118,6 +121,71 @@ that's a different tool — see "Purchase lists" below. A CSV export goes to
 a `moxfield.com/collection/<id>` link goes to `moxfield_fetch_collection`.
 Note the URL shape: `/decks/` is a deck, `/collection/` is a collection, and
 `moxfield_fetch_deck` will not work on the latter.
+
+## Syncing everything from Moxfield
+
+`moxfield_sync(user)` pulls a Moxfield account's public decks, plus every
+stored collection that knows where it came from, in one pass. Reach for it
+when the ask is "pick up everything I changed on Moxfield" rather than one
+named deck; `moxfield_fetch_deck` is still the right tool for a single deck
+or for a deck that isn't on the account being synced.
+
+**Run it with `dry_run=True` first and show the person the plan.** A dry run
+writes nothing at all — no deck, no collection, not even a recorded id — and
+reports exactly what would change. It is cheap, and a sync that renames decks
+is not something to spring on someone.
+
+Three things about it are worth stating plainly when you report back:
+
+- **It never deletes.** A local deck Moxfield doesn't offer comes back under
+  `local_only` and is not touched. That is deliberate rather than cautious:
+  Moxfield's deck listing is demonstrably incomplete. This account has a
+  deck (`Mishra Eminent One`) that is reproducibly missing from the listing
+  while fetching its id directly returns a public deck. Anything that treated
+  "absent from the listing" as "deleted" would have thrown it away. If the
+  person asks why a deck they can see on Moxfield came back local-only, this
+  is usually the answer — import it once with
+  `moxfield_fetch_deck(<id>, save_as=...)`, or pass
+  `extra_deck_ids=["<id or url>"]`, and every later sync fetches it by id.
+- **Decks are matched by Moxfield id, not by name.** `moxfield_fetch_deck`
+  records each deck's `publicId` when it saves, so a rename on either side
+  is followed instead of producing a duplicate. A deck imported before ids
+  were recorded is linked once by name — case- and whitespace-insensitively,
+  and only when exactly one local deck matches — and by id from then on. An
+  ambiguous name match is reported as a failure, never guessed at.
+- **Moxfield's name wins, stripped.** This account's deck is
+  `'You sure about that? '` on Moxfield (trailing space) and
+  `'You Sure about that?'` locally; a sync adopts the Moxfield spelling
+  without the trailing space, because a filename must not carry one. Every
+  rename is listed under `renamed` with `renamed_from`. Read those out — a
+  deck quietly changing name in the person's own deck box is exactly the kind
+  of thing they should hear about. The one exception: if Moxfield's name is
+  already taken by a *different* local deck, the rename is refused (the deck
+  keeps its local name and still takes the new cards) and the clash comes
+  back as `rename_blocked`. Pass that on — it needs a human to pick a name.
+
+Theme, per-card tags and the `assembled` flag survive a sync the same way
+they survive a re-import, and each deck's entry carries
+`tagged_cards_preserved` / `tagged_cards_dropped` /
+`dropped_tagged_cards` / `new_cards_untagged`. Relay dropped tags rather
+than burying them in a success count.
+
+Collections need a source. `moxfield_fetch_collection` now records the link
+it pulled from, so a collection imported that way re-syncs with no argument.
+A collection that came from a CSV — typically the person's own `default` —
+has no link to re-pull, and comes back under `skipped` with the reason. Don't
+guess a link for it: either ask for the share link and pass
+`collection_sources={"default": "<link>"}` once (after which it is
+remembered), or leave it to a fresh `collection_import_csv`. In a dry run a
+collection is probed with a single request, not walked.
+
+Failures are per item: an unreachable or private deck is reported under
+`failed` with its reason and the run carries on, leaving that local deck
+alone. Nothing here logs in or works around a block. Requests are paced
+(`request_delay`, default 1s) — one listing request, one per deck, and a
+collection walk of one request per 100 rows, which for a few-thousand-card
+collection is a minute or so. Say so before kicking off a full sync, and
+don't re-run it to answer follow-up questions.
 
 ## Tagging by theme
 
