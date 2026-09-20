@@ -765,6 +765,7 @@ def purchase_list(
     collection_name: str = DEFAULT_COLLECTION,
     include_prices: bool = True,
     account_for_assembled: bool = True,
+    include_sideboard: bool = False,
 ) -> dict:
     """
     Compares a saved deck's mainboard + sideboard against a stored collection
@@ -786,7 +787,10 @@ def purchase_list(
     """
     deck = _load_deck_raw(deck_name)
     needed = {}
-    for c in deck.get("main", []) + deck.get("side", []):
+    cards = list(deck.get("main", []))
+    if include_sideboard:
+        cards += deck.get("side", [])
+    for c in cards:
         key = _primary_face(c["name"]).lower()
         needed[key] = needed.get(key, {"name": _primary_face(c["name"]), "qty": 0})
         needed[key]["qty"] += c["qty"]
@@ -943,6 +947,7 @@ def purchase_plan(
     friend_collection: Optional[str] = None,
     include_prices: bool = True,
     account_for_assembled: bool = True,
+    include_sideboard: bool = False,
     write_friend_csv: bool = True,
     copy_tcgplayer_to_clipboard: bool = True,
     out_dir: Optional[str] = None,
@@ -983,7 +988,10 @@ def purchase_plan(
     """
     deck = _load_deck_raw(deck_name)
     needed = {}
-    for c in deck.get("main", []) + deck.get("side", []):
+    cards = list(deck.get("main", []))
+    if include_sideboard:
+        cards += deck.get("side", [])
+    for c in cards:
         key = _primary_face(c["name"]).lower()
         needed[key] = needed.get(key, {"name": _primary_face(c["name"]), "qty": 0})
         needed[key]["qty"] += c["qty"]
