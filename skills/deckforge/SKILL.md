@@ -51,9 +51,12 @@ Always give the deck a clear `save_as` name when importing — ask if it's
 ambiguous rather than guessing at something the person will need to
 remember later.
 
-If what they're actually pointing at is a collection CSV export rather than
-a decklist, that's `collection_import_csv` instead — see "Purchase lists"
-below, and give it the file's path rather than the file's contents.
+If what they're actually pointing at is a collection rather than a decklist,
+that's a different tool — see "Purchase lists" below. A CSV export goes to
+`collection_import_csv` (give it the file's path, not the file's contents);
+a `moxfield.com/collection/<id>` link goes to `moxfield_fetch_collection`.
+Note the URL shape: `/decks/` is a deck, `/collection/` is a collection, and
+`moxfield_fetch_deck` will not work on the latter.
 
 ## Tagging by theme
 
@@ -82,7 +85,26 @@ can be more than one stored collection — the person's own is
 `collection_list` if you're unsure what's already stored before asking them
 to re-paste something.
 
-Import collections with `collection_import_csv`. Whenever the CSV exists as
+There are two ways to import a collection. If the person has a **shared
+Moxfield collection link** (`https://moxfield.com/collection/<id>`) — their
+own or one a friend sent them — `moxfield_fetch_collection(url_or_id,
+collection_name)` pulls it straight from Moxfield's API, no CSV needed. It
+only works for collections whose owner has shared them publicly; a private
+one comes back as an error, and the answer then is to ask the owner for a
+CSV export rather than looking for another way in. Never try to log in as
+someone else or work around a block. Otherwise use `collection_import_csv`.
+
+`moxfield_fetch_collection` requires `collection_name` — there's no default,
+for the same reason given below. It walks every page of the collection
+(Moxfield serves 100 rows per page, so a few thousand cards means dozens of
+requests and roughly a minute), and it returns `rows_fetched` /
+`total_copies` next to Moxfield's own `rows_reported` / `copies_reported`.
+Check those pairs match, and relay the `warning` field if one appears,
+rather than building a purchase list on an import you know is short. It's an
+unofficial API that Moxfield has asked people not to hammer, so import once
+and reuse the stored collection; don't re-fetch it for every question.
+
+Import collections from a file with `collection_import_csv`. Whenever the CSV exists as
 a file on disk — "my export is in Downloads", a path they pasted, a file you
 located yourself — pass `csv_path` and let the server read it directly:
 `collection_import_csv(csv_path="~/Downloads/moxfield_haves.csv")`. Don't
@@ -100,14 +122,18 @@ rather than building a purchase list on a collection you know is short.
 When someone else's collection comes into play (e.g. "build an order list
 for my friend"), import it under a distinct, human-readable name —
 `friend_alex`, not `default` — via `collection_import_csv(csv_path=...,
+collection_name="friend_alex")` or `moxfield_fetch_collection(url,
 collection_name="friend_alex")`, then pass that same name into
 `purchase_list`. Never import a second collection as `"default"`; that
 silently overwrites the person's own collection, which is almost never
-what they want. If it's ambiguous whose collection a CSV belongs to, ask
-rather than guess.
+what they want. This applies just as much to a shared link as to a CSV — a
+friend's collection link imported as `"default"` destroys the person's own
+collection. If it's ambiguous whose collection a CSV or link belongs to,
+ask rather than guess.
 
 If `collection_get` for the relevant name comes back empty, ask the person
-where that collection's Moxfield CSV export lives and import it first —
+for that collection's shared Moxfield link or where its CSV export lives,
+and import it first —
 don't silently report "need everything."
 
 Cards are matched by name only (front face for split/MDFC cards), not by
