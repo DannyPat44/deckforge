@@ -11,6 +11,7 @@ from deckforge_shared.storage import (
     _load_deck_raw,
     _save_deck_raw,
     carry_forward_on_import,
+    forget_deck_link,
 )
 from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text
 
@@ -130,6 +131,11 @@ def delete_deck(name: str):
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
     path.unlink()
+    # Drop its Moxfield link too, exactly as the MCP deck_delete does. The
+    # link index is keyed by filename, so leaving a stale entry behind would
+    # hand this deck's Moxfield id to the next deck that reuses the name --
+    # and a sync would then overwrite the new deck with the old one's cards.
+    forget_deck_link(name)
     return {"deleted": name}
 
 
