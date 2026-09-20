@@ -125,6 +125,150 @@ def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
     return result
 
 
+# Moxfield's collection endpoint pages its results and silently caps pageSize
+# at 100 however large a value you ask for, so a full collection has to be
+# walked page by page. MAX_PAGES only exists so a malformed totalPages can't
+# turn the walk into an unbounded request loop against someone else's API.
+MOXFIELD_COLLECTION_PAGE_SIZE = 100
+MOXFIELD_COLLECTION_MAX_PAGES = 500
+
+
+@mcp.tool()
+def moxfield_fetch_collection(url_or_id: str, collection_name: str) -> dict:
+    """
+    Fetches a PUBLIC (shared) Moxfield collection by URL or collection ID and
+    stores it locally under collection_name, in the same shape
+    collection_import_csv produces — so purchase_list and purchase_plan can
+    use it directly. Replaces any existing collection with that name.
+
+    collection_name is REQUIRED and has no default on purpose. NEVER import
+    someone else's collection as "default": "default" is the person's OWN
+    collection and overwriting it silently destroys it. Use a distinct,
+    human-readable name like "friend_alex". If it's ambiguous whose
+    collection a link belongs to, ask rather than guess.
+
+    Accepts a share link ("https://moxfield.com/collection/<id>") or a bare
+    ID. Walks every page of the collection, so the counts it returns cover
+    the whole thing rather than the first page.
+
+    Returns unique_cards, total_copies and rows_fetched (one row per distinct
+    printing) alongside rows_reported / copies_reported, which are Moxfield's
+    own totals for that collection. Check the fetched numbers against the
+    reported ones before building a purchase list; a mismatch is reported in
+    "warning" and means the import is short.
+
+    Only works for collections the owner has shared publicly. A private
+    collection returns an error — ask the owner for a CSV export and use
+    collection_import_csv instead. Never attempts to log in.
+    """
+    if not (collection_name or "").strip():
+        raise ValueError(
+            "collection_name is required. Use a distinct name like 'friend_alex' — "
+            "never 'default', which is your own collection."
+        )
+
+    collection_id = url_or_id.strip().rstrip("/").split("?")[0].split("#")[0].split("/")[-1]
+    if not collection_id:
+        raise ValueError(f"Could not read a collection ID out of '{url_or_id}'.")
+
+    session = requests.Session()
+    url = f"https://api2.moxfield.com/v1/collections/{collection_id}"
+
+    def fetch_page(page_number: int) -> dict:
+        res = session.get(
+            url,
+            params={"pageNumber": page_number, "pageSize": MOXFIELD_COLLECTION_PAGE_SIZE},
+            timeout=30,
+            headers=REQUEST_HEADERS,
+        )
+        if res.status_code in (401, 403, 404):
+            raise ValueError(
+                f"Moxfield returned {res.status_code} for collection '{collection_id}'. "
+                "It is probably private or not shared. Ask its owner to export a CSV "
+                "from Moxfield and import that with collection_import_csv instead."
+            )
+        res.raise_for_status()
+        return res.json()
+
+    first = fetch_page(1)
+    total_pages = int(first.get("totalPages") or 1)
+    rows_reported = first.get("totalResults")
+    copies_reported = first.get("totalOverall")
+    owner = (first.get("user") or {}).get("userName")
+
+    if total_pages > MOXFIELD_COLLECTION_MAX_PAGES:
+        raise ValueError(
+            f"Moxfield reports {total_pages} pages for this collection, past the "
+            f"{MOXFIELD_COLLECTION_MAX_PAGES}-page safety limit. Refusing to walk it; "
+            "ask the owner for a CSV export instead."
+        )
+
+    # Keyed by Moxfield's per-row id so a row served on two pages (the API
+    # paginates a live collection, so rows can shift while we walk) is counted
+    # once instead of double-counting that card's quantity.
+    rows = {}
+    for page in range(1, total_pages + 1):
+        data = first if page == 1 else fetch_page(page)
+        page_rows = data.get("data") or []
+        if not page_rows:
+            break
+        for row in page_rows:
+            rows[row.get("id") or f"_anon{len(rows)}"] = row
+        if page < total_pages:
+            time.sleep(0.25)  # Moxfield's API is unofficial; don't hammer it.
+
+    totals = {}
+    printings = {}
+    for row in rows.values():
+        card = row.get("card") or {}
+        name = (card.get("name") or "").strip()
+        if not name:
+            continue
+        try:
+            qty = int(row.get("quantity") or 1)
+        except (TypeError, ValueError):
+            qty = 1
+        key = _primary_face(name).lower()
+        totals[key] = totals.get(key, 0) + qty
+        printings.setdefault(key, {"name": _primary_face(name), "sets": []})
+        printings[key]["sets"].append({
+            "set": card.get("set", "") or "",
+            "qty": qty,
+            "foil": bool(row.get("isFoil")) or (row.get("finish") or "nonFoil") != "nonFoil",
+            "condition": row.get("condition", "") or "",
+        })
+
+    entries = [
+        {"name": printings[k]["name"], "qty": total, "printings": printings[k]["sets"]}
+        for k, total in totals.items()
+    ]
+    _save_collection(entries, collection_name)
+
+    total_copies = sum(e["qty"] for e in entries)
+    result = {
+        "collection": collection_name,
+        "source": url,
+        "owner": owner,
+        "unique_cards": len(entries),
+        "total_copies": total_copies,
+        "rows_fetched": len(rows),
+        "rows_reported": rows_reported,
+        "copies_reported": copies_reported,
+        "pages_fetched": total_pages,
+    }
+    mismatches = []
+    if isinstance(rows_reported, int) and len(rows) != rows_reported:
+        mismatches.append(f"fetched {len(rows)} rows but Moxfield reports {rows_reported}")
+    if isinstance(copies_reported, int) and total_copies != copies_reported:
+        mismatches.append(f"counted {total_copies} copies but Moxfield reports {copies_reported}")
+    if mismatches:
+        result["warning"] = (
+            "Import may be incomplete: " + "; ".join(mismatches) + ". "
+            "Say so before building a purchase list on it."
+        )
+    return result
+
+
 @mcp.tool()
 def import_decklist(text: str, save_as: str) -> dict:
     """
