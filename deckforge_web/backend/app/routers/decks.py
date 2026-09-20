@@ -10,6 +10,7 @@ from deckforge_shared.storage import (
     _deck_path,
     _load_deck_raw,
     _save_deck_raw,
+    carry_forward_on_import,
 )
 from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text
 
@@ -182,7 +183,11 @@ def import_replace_deck(name: str, payload: DeckImportReplaceIn):
         "theme": existing.get("theme", ""),
         "commander": existing.get("commander"),
     }
-    _apply_assembled(deck, None, existing)
+    # Same carry-forward the MCP import paths use. This one already kept the
+    # theme, commander and assembled flag, but a pasted list carries no tags,
+    # so replacing a deck's contents here quietly threw away every per-card
+    # tag on it -- matched back by card name, not by list position.
+    carry_forward_on_import(existing, deck)
     _save_deck_raw(name, deck)
     cards_by_key = cache.get_cards_bulk(_card_names(deck))
     return DeckOut(

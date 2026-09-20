@@ -94,6 +94,24 @@ Always give the deck a clear `save_as` name when importing — ask if it's
 ambiguous rather than guessing at something the person will need to
 remember later.
 
+### Re-importing over a deck that already exists
+
+Importing onto an existing deck name is the ordinary way to refresh a deck
+after editing it on Moxfield, and it keeps the work that only exists here:
+the `theme`, the `assembled` flag, and every per-card tag. Tags are matched
+by card name, so an import that returns the same cards in a different order
+can't move one card's tags onto another. A card that has left the deck loses
+its tags; a card that just arrived comes in untagged.
+`moxfield_fetch_deck` takes its commander from Moxfield's commanders board;
+`import_decklist` has none to take — a pasted `Commander` header just routes
+those cards into the mainboard — so it keeps the saved one.
+
+Both report what the refresh did: `overwrote_existing_deck`,
+`tagged_cards_preserved`, `tagged_cards_dropped` (with
+`dropped_tagged_cards` naming them) and `new_cards_untagged`. Say so when
+cards were dropped or arrived untagged, and offer to tag the new ones —
+"imported, 100 cards" hides the fact that six of them have no tags yet.
+
 If what they're actually pointing at is a collection rather than a decklist,
 that's a different tool — see "Purchase lists" below. A CSV export goes to
 `collection_import_csv` (give it the file's path, not the file's contents);
