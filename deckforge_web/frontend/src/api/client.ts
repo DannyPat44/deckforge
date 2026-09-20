@@ -29,7 +29,17 @@ export function getDeck(name: string): Promise<Deck> {
 
 export function saveDeck(
   name: string,
-  payload: { main: DeckCard[]; side: DeckCard[]; theme: string; commander?: string | null },
+  payload: {
+    main: DeckCard[]
+    side: DeckCard[]
+    theme: string
+    commander?: string | null
+    // Omit this (or pass undefined) to KEEP the deck's saved flag -- that is
+    // what DeckSaveIn.assembled = None means on the backend. JSON.stringify
+    // drops undefined keys, so the editor's autosave, which never sets it,
+    // can't unbuild a deck. Only an explicit user toggle sends a boolean.
+    assembled?: boolean
+  },
 ): Promise<DeckSummary> {
   return request(`/decks/${encodeURIComponent(name)}`, {
     method: 'PUT',
