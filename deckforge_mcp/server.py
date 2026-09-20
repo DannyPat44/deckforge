@@ -21,7 +21,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 import requests
 from mcp.server.fastmcp import FastMCP
@@ -161,13 +161,49 @@ def deck_get(name: str) -> dict:
     return _load_deck_raw(name)
 
 
+def _normalize_commander(commander):
+    """
+    Normalizes a commander argument into the value stored on the deck.
+
+    Accepts the same shapes _commander_names() reads back: a single card
+    name, or a list of names for partner commanders. Returns None when the
+    argument names no commander at all (an empty string or empty list),
+    which deck_save treats as "clear this deck's commander".
+    """
+    if isinstance(commander, str):
+        return commander.strip() or None
+    if isinstance(commander, (list, tuple)):
+        names = [n.strip() for n in commander if isinstance(n, str) and n.strip()]
+        if not names:
+            return None
+        # A one-name list is stored as a plain string, which is the shape the
+        # web backend's schema (DeckOut.commander: Optional[str]) reads back.
+        return names[0] if len(names) == 1 else names
+    raise ValueError(
+        "commander must be a card name, or a list of names for partner commanders."
+    )
+
+
 @mcp.tool()
-def deck_save(name: str, mainboard: list, sideboard: Optional[list] = None, theme: Optional[str] = None) -> dict:
+def deck_save(
+    name: str,
+    mainboard: list,
+    sideboard: Optional[list] = None,
+    theme: Optional[str] = None,
+    commander: Optional[Union[str, list]] = None,
+) -> dict:
     """
     Creates or overwrites a deck. mainboard/sideboard are lists of
     {"name": str, "qty": int, "tags": [str, ...] (optional)}.
     Use this to save a newly built deck, or to write back per-card tags
     after deciding on a deck's theme (put tags in each card's "tags" list).
+
+    commander is the deck's commander: a card name, or a list of two names
+    for partner commanders. Like sideboard and theme, LEAVING IT OUT KEEPS
+    the deck's saved commander -- including one set in the web GUI -- so a
+    tags-only save never silently wipes it. Pass "" to clear it. A deck that
+    has never had a commander keeps no such field, and deck_export_arena
+    still falls back to the mainboard card tagged "commander".
     """
     existing = {}
     try:
@@ -180,8 +216,21 @@ def deck_save(name: str, mainboard: list, sideboard: Optional[list] = None, them
         "side": sideboard if sideboard is not None else existing.get("side", []),
         "theme": theme if theme is not None else existing.get("theme", ""),
     }
+    if commander is not None:
+        resolved = _normalize_commander(commander)
+        if resolved is not None:
+            deck["commander"] = resolved
+        # An empty commander argument means "clear it": leave the field off.
+    elif "commander" in existing:
+        # Not supplied -- carry the saved value over untouched, exactly as
+        # side and theme do, rather than dropping it on the floor.
+        deck["commander"] = existing["commander"]
     _save_deck_raw(name, deck)
-    return {"saved": name, "main_count": sum(c["qty"] for c in deck["main"])}
+    return {
+        "saved": name,
+        "main_count": sum(c["qty"] for c in deck["main"]),
+        "commander": deck.get("commander"),
+    }
 
 
 @mcp.tool()
