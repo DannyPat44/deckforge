@@ -31,6 +31,23 @@ def _card_names(deck: dict) -> list[str]:
     return [c["name"] for c in deck.get("main", []) + deck.get("side", [])]
 
 
+def _apply_assembled(deck: dict, requested: bool | None, existing: dict) -> None:
+    """
+    Writes the "assembled" flag onto a deck being saved, with the same rules
+    the MCP deck_save tool uses: True stores the flag, False stores nothing
+    (absence is how "not assembled" is spelled), and None -- which is what a
+    client that doesn't send the field at all means -- carries the saved
+    value over. Without that last case, every autosave from the deck editor
+    would silently unbuild a deck marked assembled through MCP, which is the
+    commander-wiping bug of 6855e52 all over again.
+    """
+    if requested is None:
+        if existing.get("assembled"):
+            deck["assembled"] = existing["assembled"]
+    elif requested:
+        deck["assembled"] = True
+
+
 def _to_lines(entries: list, cards_by_key: dict) -> list[DeckLineOut]:
     lines = []
     for c in entries:
@@ -50,6 +67,7 @@ def list_decks():
                 theme=d.get("theme", ""),
                 main_count=sum(c["qty"] for c in d.get("main", [])),
                 side_count=sum(c["qty"] for c in d.get("side", [])),
+                assembled=bool(d.get("assembled")),
             )
         )
     return out
@@ -75,6 +93,7 @@ def get_deck(name: str):
         name=deck.get("name", name),
         theme=deck.get("theme", ""),
         commander=deck.get("commander"),
+        assembled=bool(deck.get("assembled")),
         main=_to_lines(deck.get("main", []), cards_by_key),
         side=_to_lines(deck.get("side", []), cards_by_key),
     )
@@ -82,6 +101,10 @@ def get_deck(name: str):
 
 @router.put("/decks/{name}", response_model=DeckSummary)
 def save_deck(name: str, payload: DeckSaveIn):
+    try:
+        existing = _load_deck_raw(name)
+    except FileNotFoundError:
+        existing = {}
     deck = {
         "name": name,
         "main": [c.model_dump(exclude_none=True) for c in payload.main],
@@ -89,12 +112,14 @@ def save_deck(name: str, payload: DeckSaveIn):
         "theme": payload.theme,
         "commander": payload.commander,
     }
+    _apply_assembled(deck, payload.assembled, existing)
     _save_deck_raw(name, deck)
     return DeckSummary(
         name=name,
         theme=deck["theme"],
         main_count=sum(c["qty"] for c in deck["main"]),
         side_count=sum(c["qty"] for c in deck["side"]),
+        assembled=bool(deck.get("assembled")),
     )
 
 
@@ -119,6 +144,7 @@ def refresh_deck(name: str):
         name=deck.get("name", name),
         theme=deck.get("theme", ""),
         commander=deck.get("commander"),
+        assembled=bool(deck.get("assembled")),
         main=_to_lines(deck.get("main", []), cards_by_key),
         side=_to_lines(deck.get("side", []), cards_by_key),
     )
@@ -156,12 +182,14 @@ def import_replace_deck(name: str, payload: DeckImportReplaceIn):
         "theme": existing.get("theme", ""),
         "commander": existing.get("commander"),
     }
+    _apply_assembled(deck, None, existing)
     _save_deck_raw(name, deck)
     cards_by_key = cache.get_cards_bulk(_card_names(deck))
     return DeckOut(
         name=name,
         theme=deck["theme"],
         commander=deck.get("commander"),
+        assembled=bool(deck.get("assembled")),
         main=_to_lines(deck["main"], cards_by_key),
         side=_to_lines(deck["side"], cards_by_key),
     )

@@ -44,6 +44,7 @@ class DeckOut(BaseModel):
     name: str
     theme: str = ""
     commander: Optional[str] = None
+    assembled: bool = False
     main: list[DeckLineOut] = []
     side: list[DeckLineOut] = []
 
@@ -53,6 +54,7 @@ class DeckSummary(BaseModel):
     theme: str = ""
     main_count: int = 0
     side_count: int = 0
+    assembled: bool = False
 
 
 class DeckCreateIn(BaseModel):
@@ -65,6 +67,10 @@ class DeckSaveIn(BaseModel):
     side: list[DeckCardIn] = []
     theme: str = ""
     commander: Optional[str] = None
+    # None means "leave the deck's saved value alone", matching the MCP
+    # deck_save tool: a client that doesn't know about this field (the deck
+    # editor's autosave, say) must not unbuild a deck by omitting it.
+    assembled: Optional[bool] = None
 
 
 class RefreshCardsIn(BaseModel):

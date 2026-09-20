@@ -351,6 +351,7 @@ def deck_list() -> list:
             "name": d.get("name", path.stem),
             "theme": d.get("theme", ""),
             "main_count": sum(c["qty"] for c in d.get("main", [])),
+            "assembled": bool(d.get("assembled")),
         })
     return out
 
@@ -391,6 +392,7 @@ def deck_save(
     sideboard: Optional[list] = None,
     theme: Optional[str] = None,
     commander: Optional[Union[str, list]] = None,
+    assembled: Optional[bool] = None,
 ) -> dict:
     """
     Creates or overwrites a deck. mainboard/sideboard are lists of
@@ -404,6 +406,14 @@ def deck_save(
     tags-only save never silently wipes it. Pass "" to clear it. A deck that
     has never had a commander keeps no such field, and deck_export_arena
     still falls back to the mainboard card tagged "commander".
+
+    assembled marks a deck as physically built -- its cards are sleeved up
+    and not available for another deck. purchase_list/purchase_plan deduct
+    those copies from your own collection so planning a new deck stops
+    counting cards that are already spoken for. Like commander, LEAVING IT
+    OUT KEEPS the saved value, so a tags-only save never silently unbuilds
+    a deck. Pass False to mark it taken apart again (which, like a deck that
+    was never marked, simply carries no "assembled" field).
     """
     existing = {}
     try:
@@ -425,11 +435,22 @@ def deck_save(
         # Not supplied -- carry the saved value over untouched, exactly as
         # side and theme do, rather than dropping it on the floor.
         deck["commander"] = existing["commander"]
+    if assembled is not None:
+        if assembled:
+            deck["assembled"] = True
+        # False means "not assembled": leave the field off, the same shape a
+        # deck that was never marked has. Absence is the "no" value, so there
+        # is exactly one way to say it.
+    elif "assembled" in existing:
+        # Not supplied -- carry the saved value over untouched, same as
+        # commander, so a tags-only save can't quietly unbuild a deck.
+        deck["assembled"] = existing["assembled"]
     _save_deck_raw(name, deck)
     return {
         "saved": name,
         "main_count": sum(c["qty"] for c in deck["main"]),
         "commander": deck.get("commander"),
+        "assembled": bool(deck.get("assembled")),
     }
 
 
@@ -593,14 +614,119 @@ def collection_delete(collection_name: str) -> dict:
 # ---------------------------------------------------------------------
 # Purchase list
 # ---------------------------------------------------------------------
+
+# Basic lands are never treated as tied up in an assembled deck: nobody
+# tracks which physical Island is sleeved where, and a collection's basic
+# count is not a real constraint on building another deck.
+BASIC_LAND_NAMES = frozenset(
+    name.lower()
+    for base in ("Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes")
+    for name in (base, f"Snow-Covered {base}")
+)
+
+
+def _is_own_collection(collection_name: str) -> bool:
+    """
+    Whether a collection name refers to the person's own collection.
+
+    Only their own collection is reduced by their own assembled decks -- a
+    friend's collection is untouched by what this person has sleeved up.
+    Compared through _collection_path so the same sanitizing that decides
+    which file is read decides this too.
+    """
+    return _collection_path(collection_name) == _collection_path(DEFAULT_COLLECTION)
+
+
+def _assembled_commitments(exclude_deck_name: str) -> dict:
+    """
+    Cards tied up in physically assembled decks, keyed by lowercase primary
+    face name: {"name", "qty" (total copies committed), "decks": {name: qty}}.
+
+    The deck being planned is excluded -- a deck must never count against
+    itself, or marking a built deck assembled would make every card in it
+    look missing. Exclusion is by deck file path, so it holds regardless of
+    how the caller spelled the deck name. Basic lands are skipped.
+    """
+    exclude_path = _deck_path(exclude_deck_name)
+    out = {}
+    for path in sorted(DECKS_DIR.glob("*.json")):
+        if path == exclude_path:
+            continue
+        try:
+            deck = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not deck.get("assembled"):
+            continue
+        deck_name = deck.get("name", path.stem)
+        for c in deck.get("main", []) + deck.get("side", []):
+            name = _primary_face(str(c.get("name", "")))
+            key = name.lower()
+            if not key or key in BASIC_LAND_NAMES:
+                continue
+            qty = int(c.get("qty", 0) or 0)
+            if qty <= 0:
+                continue
+            info = out.setdefault(key, {"name": name, "qty": 0, "decks": {}})
+            info["qty"] += qty
+            info["decks"][deck_name] = info["decks"].get(deck_name, 0) + qty
+    return out
+
+
+def _apply_commitments(needed: dict, have: dict, commitments: dict):
+    """
+    Returns (available, committed_elsewhere): how many copies of each needed
+    card are actually free to use, and a report of the ones that aren't.
+
+    A card can only be tied up to the extent it's owned -- three assembled
+    decks listing a card the person owns one of deducts one copy, not three
+    -- but the report keeps the full picture so "you own 1, four decks want
+    it" is visible rather than rounded away.
+    """
+    available, report = {}, []
+    for key, info in needed.items():
+        owned = have.get(key, 0)
+        commitment = commitments.get(key)
+        committed = min(owned, commitment["qty"]) if commitment else 0
+        available[key] = owned - committed
+        if committed > 0:
+            report.append({
+                "name": info["name"],
+                "owned": owned,
+                "committed": committed,
+                "committed_total": commitment["qty"],
+                "decks": [
+                    {"deck": d, "qty": q}
+                    for d, q in sorted(commitment["decks"].items())
+                ],
+            })
+    return available, sorted(report, key=lambda r: (-r["committed"], r["name"]))
+
+
 @mcp.tool()
-def purchase_list(deck_name: str, collection_name: str = DEFAULT_COLLECTION, include_prices: bool = True) -> dict:
+def purchase_list(
+    deck_name: str,
+    collection_name: str = DEFAULT_COLLECTION,
+    include_prices: bool = True,
+    account_for_assembled: bool = True,
+) -> dict:
     """
     Compares a saved deck's mainboard + sideboard against a stored collection
     (defaults to your own; pass a different collection_name to build a list
     for someone else, e.g. a friend's imported collection) and returns cards
     still needed, with quantities owned vs needed. If include_prices is true,
     fetches current USD prices from Scryfall and totals the estimated cost.
+
+    By default, copies sleeved up in your OTHER decks marked assembled (see
+    deck_save) don't count as available: owning one Rogue's Passage that's
+    in a built deck doesn't cover a second deck that wants one. Those show
+    up under "committed_elsewhere", naming which built decks hold them, as
+    well as in "missing" -- knowing the copy is in a specific deck is
+    actionable in a way "buy one" isn't. The deck being planned never counts
+    against itself, and basic lands are never treated as committed. Only
+    your own collection is reduced this way; a friend's collection is
+    unaffected by what you've built. Pass account_for_assembled=False for
+    the plain collection-only comparison.
     """
     deck = _load_deck_raw(deck_name)
     needed = {}
@@ -611,12 +737,28 @@ def purchase_list(deck_name: str, collection_name: str = DEFAULT_COLLECTION, inc
 
     have = {_primary_face(e["name"]).lower(): e["qty"] for e in _load_collection(collection_name)}
 
+    applied = account_for_assembled and _is_own_collection(collection_name)
+    if applied:
+        available, committed_elsewhere = _apply_commitments(
+            needed, have, _assembled_commitments(deck_name)
+        )
+    else:
+        available, committed_elsewhere = have, []
+
     missing = []
     for key, info in needed.items():
         owned = have.get(key, 0)
-        gap = info["qty"] - owned
+        free = available.get(key, 0)
+        gap = info["qty"] - free
         if gap > 0:
-            missing.append({"name": info["name"], "need": gap, "owned": owned, "deck_qty": info["qty"]})
+            entry = {"name": info["name"], "need": gap, "owned": owned, "deck_qty": info["qty"]}
+            if free != owned:
+                # Some of what's owned is sleeved in a built deck. Keep "owned"
+                # meaning "copies in the collection" and say separately how many
+                # of those are actually free, rather than quietly restating one
+                # as the other.
+                entry["available"] = free
+            missing.append(entry)
 
     total_cost = None
     if include_prices and missing:
@@ -636,11 +778,19 @@ def purchase_list(deck_name: str, collection_name: str = DEFAULT_COLLECTION, inc
         "missing_count": len(missing),
         "missing": sorted(missing, key=lambda m: -m["need"]),
         "estimated_total_usd": total_cost,
+        "accounted_for_assembled": applied,
+        "committed_elsewhere": committed_elsewhere,
     }
 
 
 @mcp.tool()
-def purchase_plan(deck_name: str, my_collection: str = DEFAULT_COLLECTION, friend_collection: Optional[str] = None, include_prices: bool = True) -> dict:
+def purchase_plan(
+    deck_name: str,
+    my_collection: str = DEFAULT_COLLECTION,
+    friend_collection: Optional[str] = None,
+    include_prices: bool = True,
+    account_for_assembled: bool = True,
+) -> dict:
     """
     Full purchasing workflow for a deck in one call. Compares the deck against
     your own collection (my_collection) and, if given, a friend's collection
@@ -648,6 +798,15 @@ def purchase_plan(deck_name: str, my_collection: str = DEFAULT_COLLECTION, frien
       - "own": cards you already have, nothing needed
       - "from_friend": cards you don't own but the friend does — buy from them
       - "to_buy": cards neither of you own — needs to be purchased elsewhere
+      - "committed_elsewhere": cards you own but have sleeved into another
+        deck marked assembled, with the decks holding them named. These
+        aren't free for this deck, so they also appear under from_friend or
+        to_buy — but "your Rogue's Passage is in Nelly Borca" is something
+        you can act on by unbuilding a deck instead of buying a card.
+    The deck being planned never counts against itself, basic lands are
+    never treated as committed, and only YOUR collection is reduced this way
+    — the friend's is unaffected by what you've built. Pass
+    account_for_assembled=False for the plain collection-only comparison.
     Also returns "tcgplayer_paste": the to_buy list pre-formatted for
     TCGPlayer's Mass Entry tool (one "qty Name" per line), ready to paste in
     so TCGPlayer's own pricing optimizer can pick the lowest-cost/fewest-seller
@@ -666,9 +825,19 @@ def purchase_plan(deck_name: str, my_collection: str = DEFAULT_COLLECTION, frien
     if friend_collection:
         have_friend = {_primary_face(e["name"]).lower(): e["qty"] for e in _load_collection(friend_collection)}
 
+    applied = account_for_assembled and _is_own_collection(my_collection)
+    if applied:
+        # Only my own collection shrinks: the friend's copies are theirs, and
+        # what I've sleeved up says nothing about what they have on hand.
+        available_mine, committed_elsewhere = _apply_commitments(
+            needed, have_mine, _assembled_commitments(deck_name)
+        )
+    else:
+        available_mine, committed_elsewhere = have_mine, []
+
     from_friend, to_buy = [], []
     for key, info in needed.items():
-        owned = have_mine.get(key, 0)
+        owned = available_mine.get(key, 0)
         gap = info["qty"] - owned
         if gap <= 0:
             continue
@@ -701,6 +870,8 @@ def purchase_plan(deck_name: str, my_collection: str = DEFAULT_COLLECTION, frien
         "to_buy": sorted(to_buy, key=lambda m: -m["qty"]),
         "estimated_total_usd": estimated_total_usd,
         "tcgplayer_paste": tcgplayer_paste,
+        "accounted_for_assembled": applied,
+        "committed_elsewhere": committed_elsewhere,
     }
 
 

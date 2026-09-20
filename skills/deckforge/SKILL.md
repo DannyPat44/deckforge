@@ -184,6 +184,36 @@ printing — owning any copy of Sol Ring covers the Sol Ring a deck needs,
 regardless of set or foiling. Mention the estimated cost is USD market
 price from Scryfall and can swing, not a quote.
 
+### Decks that are already built
+
+A card sleeved into a deck that's physically assembled isn't available for
+the next one. Mark those decks with `deck_save(..., assembled=True)` — one
+Rogue's Passage sitting in Nelly Borca doesn't cover a second deck that
+wants one, and counting it as owned leaves it off the buy list with no
+warning. That's not a rounding error: on this person's decks it hid $104 of
+missing cards on a single 100-card list. `deck_list` shows which decks are
+marked.
+
+Like `commander`, leaving `assembled` out of a `deck_save` call KEEPS the
+saved value, so a tags-only save never quietly unbuilds a deck. Pass `False`
+when a deck gets taken apart; a deck that isn't assembled carries no such
+field at all.
+
+`purchase_list` and `purchase_plan` then return `committed_elsewhere`: cards
+the person owns but has tied up in a built deck, with the holding decks
+named. Report that separately rather than folding it into the buy list —
+"your one Rogue's Passage is in Nelly Borca" can be acted on by unbuilding a
+deck, which "buy a Rogue's Passage" can't. Those cards still appear under
+`missing` / `to_buy` too, because as far as the new deck is concerned they
+have to come from somewhere.
+
+The deck being planned never counts against itself, basic lands are never
+treated as committed (nobody tracks which Island is where), and only the
+person's own collection shrinks this way — a friend's collection isn't
+affected by what this person has built, so `accounted_for_assembled` comes
+back false when you pass a friend's collection name. Pass
+`account_for_assembled=False` for the plain collection-only comparison.
+
 ## Buying: friend's collection + TCGPlayer
 
 When the workflow is "check my collection, then a friend's, then buy the
