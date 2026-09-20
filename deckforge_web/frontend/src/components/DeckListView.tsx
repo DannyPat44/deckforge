@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { DeckSummary } from '../types'
-import { createDeck, deleteDeck, importNewDeck, listDecks } from '../api/client'
+import { createDeck, deleteDeck, importNewDeck, importNewDeckFromMoxfield, listDecks } from '../api/client'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
 
@@ -88,8 +88,10 @@ export default function DeckListView() {
           title="Import a deck"
           showNameField
           onClose={() => setShowImport(false)}
-          onSubmit={async ({ name, text }) => {
-            const deck = await importNewDeck(name!, text)
+          onSubmit={async ({ name, text, url }) => {
+            const deck = url
+              ? await importNewDeckFromMoxfield(name!, url)
+              : await importNewDeck(name!, text!)
             navigate(`/decks/${encodeURIComponent(deck.name)}`)
           }}
         />

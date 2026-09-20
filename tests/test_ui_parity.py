@@ -43,13 +43,11 @@ UI_INTENTIONALLY_OMITS = {
     "format_tcgplayer_mass_entry": "pure formatting helper, not a user-facing action",
     # --- sync ---
     "moxfield_sync": "long-running and multi-step; belongs in a conversation that can report per-deck results",
-    # --- a genuine gap, recorded rather than hidden ---
-    "moxfield_fetch_deck": (
-        "KNOWN GAP, not a decision. The GUI's import only accepts pasted decklist "
-        "text -- there is no Moxfield reference anywhere in the web backend, so a "
-        "URL cannot be imported from the browser at all. A URL field next to the "
-        "paste box in ImportModal would be the natural fix. Found by this test."
-    ),
+    # moxfield_fetch_deck is deliberately NOT listed. This test found that the
+    # GUI could not import from a URL at all, and the answer was to build it
+    # (POST /decks/import-moxfield, PUT /decks/{name}/import-moxfield) rather
+    # than write down an excuse. If those routes are ever removed, this file
+    # goes back to failing, which is the point.
     # --- helpers with no meaningful UI ---
     "open_web_gui": "opens the GUI itself; a button for it inside the GUI would be circular",
     "scryfall_card": "the GUI reads cards through its own cached /cards/{name} route",

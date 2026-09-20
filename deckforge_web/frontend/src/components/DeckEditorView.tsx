@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { BoardName, Card, Deck, DeckLine } from '../types'
 import type { GroupMode, SortMode } from '../lib/cardStats'
-import { exportDeckAndOpenMoxfield, getDeck, importReplaceDeck, refreshDeck, saveDeck } from '../api/client'
+import {
+  exportDeckAndOpenMoxfield,
+  getDeck,
+  importReplaceDeck,
+  importReplaceDeckFromMoxfield,
+  refreshDeck,
+  saveDeck,
+} from '../api/client'
 import DeckColumn from './DeckColumn'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
@@ -238,11 +245,13 @@ export default function DeckEditorView() {
 
       {showImport && (
         <ImportModal
-          title={`Replace ${deck.name}'s cards from a pasted decklist`}
+          title={`Refresh ${deck.name}'s cards`}
           showNameField={false}
           onClose={() => setShowImport(false)}
-          onSubmit={async ({ text }) => {
-            const fresh = await importReplaceDeck(name, text)
+          onSubmit={async ({ text, url }) => {
+            const fresh = url
+              ? await importReplaceDeckFromMoxfield(name, url)
+              : await importReplaceDeck(name, text!)
             setDeck(fresh)
           }}
         />

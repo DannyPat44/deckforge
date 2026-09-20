@@ -63,6 +63,29 @@ def parse_decklist_text(text: str) -> dict:
 EXPORT_FORMATS = ("moxfield", "arena")
 
 
+def _normalize_commander(commander):
+    """
+    Normalizes a commander argument into the value stored on the deck.
+
+    Accepts the same shapes _commander_names() reads back: a single card
+    name, or a list of names for partner commanders. Returns None when the
+    argument names no commander at all (an empty string or empty list),
+    which deck_save treats as "clear this deck's commander".
+    """
+    if isinstance(commander, str):
+        return commander.strip() or None
+    if isinstance(commander, (list, tuple)):
+        names = [n.strip() for n in commander if isinstance(n, str) and n.strip()]
+        if not names:
+            return None
+        # A one-name list is stored as a plain string, which is the shape the
+        # web backend's schema (DeckOut.commander: Optional[str]) reads back.
+        return names[0] if len(names) == 1 else names
+    raise ValueError(
+        "commander must be a card name, or a list of names for partner commanders."
+    )
+
+
 def _commander_names(deck: dict) -> list:
     """
     Names of the deck's commander(s), in order, de-duplicated case-insensitively.

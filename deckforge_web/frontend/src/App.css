@@ -854,3 +854,31 @@
   background: var(--surface);
   color: var(--text-h);
 }
+
+.import-mode-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.import-mode-tabs button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 7px 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.import-mode-tabs button:hover:not(:disabled) { color: var(--text); }
+.import-mode-tabs button.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.import-hint {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}

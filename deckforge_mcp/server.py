@@ -51,7 +51,7 @@ from deckforge_shared.storage import (
     forget_collection_link,
 )
 from deckforge_shared.scryfall_common import SCRYFALL_BASE, REQUEST_HEADERS, _simplify_card
-from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text, _primary_face
+from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text, _primary_face, _normalize_commander
 
 mcp = FastMCP("deckforge")
 
@@ -127,101 +127,14 @@ def _carry_forward_onto_import(save_as: str, deck: dict) -> dict:
 # ---------------------------------------------------------------------
 # Moxfield
 # ---------------------------------------------------------------------
-MOXFIELD_API_BASE = "https://api2.moxfield.com"
-MOXFIELD_DECK_TIMEOUT = 15
-
-
-def _moxfield_id_from(url_or_id: str) -> str:
-    """The id at the end of a Moxfield URL, or a bare id handed back as-is."""
-    return (
-        str(url_or_id or "").strip().rstrip("/").split("?")[0].split("#")[0].split("/")[-1]
-    )
-
-
-def _fetch_moxfield_deck(deck_id: str, session=None, timeout: float = MOXFIELD_DECK_TIMEOUT) -> dict:
-    """One GET of one deck. Raises for any non-2xx, and never retries: the
-    API is unofficial, and a retry loop against someone else's service is how
-    a personal tool turns into a problem for them."""
-    getter = session.get if session is not None else requests.get
-    res = getter(
-        f"{MOXFIELD_API_BASE}/v2/decks/all/{deck_id}",
-        timeout=timeout,
-        headers=REQUEST_HEADERS,
-    )
-    res.raise_for_status()
-    return res.json()
-
-
-def _moxfield_deck_result(data: dict, deck_id: str = "") -> dict:
-    """
-    Turns an api2 deck payload into the {"name", "main", "side", "commander",
-    counts, "moxfield_id"} shape both moxfield_fetch_deck and moxfield_sync
-    hand around. Pure: it reads the payload and writes nothing.
-    """
-
-    def to_list(board, tags=None):
-        out = []
-        for entry in (board or {}).values():
-            card = entry.get("card", {})
-            item = {"name": card.get("name"), "qty": entry.get("quantity", 1)}
-            if tags:
-                # Only tagged entries carry a "tags" key, so an ordinary card
-                # keeps the {name, qty} shape the rest of the repo already
-                # reads with .get("tags") or [].
-                item["tags"] = list(tags)
-            out.append(item)
-        return out
-
-    def key(card):
-        return str(card.get("name") or "").strip().casefold()
-
-    # The export (_commander_names) falls back to the mainboard entry tagged
-    # "commander" when the field is missing, and asserts it appears once.
-    commanders = to_list(data.get("commanders"), tags=["commander"])
-    commander_keys = {key(c) for c in commanders if key(c)}
-
-    main = to_list(data.get("mainboard"))
-    if commander_keys:
-        # Moxfield keeps the boards separate, so this should never fire --
-        # but if a commander did also sit in the mainboard, emitting it twice
-        # would give a 101-card deck that Moxfield refuses to re-import.
-        main = [c for c in main if key(c) not in commander_keys]
-    main = commanders + main
-
-    side = to_list(data.get("sideboard"))
-    side_keys = {key(c) for c in side}
-    for companion in to_list(data.get("companions")):
-        if key(companion) not in side_keys:
-            side_keys.add(key(companion))
-            side.append(companion)
-
-    commander = _normalize_commander([c["name"] for c in commanders if c.get("name")])
-    return {
-        "name": data.get("name", "Moxfield Import"),
-        "main": main,
-        "side": side,
-        "commander": commander,
-        "main_count": sum(c["qty"] for c in main),
-        "side_count": sum(c["qty"] for c in side),
-        "commander_count": len(commanders),
-        # publicId is the id a share link carries and the one the deck search
-        # lists, so it is the id a sync can match on. Falling back to the id
-        # asked for keeps a payload that omits it from being unlinkable.
-        "moxfield_id": str(data.get("publicId") or deck_id or "").strip(),
-    }
-
-
-def _deck_from_moxfield_result(result: dict, name: str) -> dict:
-    """The saved-deck dict for an imported Moxfield deck, in the key order the
-    deck files already use: main, side, theme, name, then commander."""
-    deck = {"main": result["main"], "side": result["side"], "theme": "", "name": name}
-    if result.get("commander") is not None:
-        # A deck with no commanders board gets no such field, keeping the
-        # shape of every non-Commander deck exactly as it was.
-        deck["commander"] = result["commander"]
-    return deck
-
-
+from deckforge_shared.moxfield import (
+    MOXFIELD_API_BASE,
+    MOXFIELD_DECK_TIMEOUT,
+    _moxfield_id_from,
+    _fetch_moxfield_deck,
+    _moxfield_deck_result,
+    _deck_from_moxfield_result,
+)
 @mcp.tool()
 def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
     """
@@ -1048,29 +961,6 @@ def deck_list() -> list:
 def deck_get(name: str) -> dict:
     """Returns the full saved deck: mainboard, sideboard, theme, and any per-card tags."""
     return _load_deck_raw(name)
-
-
-def _normalize_commander(commander):
-    """
-    Normalizes a commander argument into the value stored on the deck.
-
-    Accepts the same shapes _commander_names() reads back: a single card
-    name, or a list of names for partner commanders. Returns None when the
-    argument names no commander at all (an empty string or empty list),
-    which deck_save treats as "clear this deck's commander".
-    """
-    if isinstance(commander, str):
-        return commander.strip() or None
-    if isinstance(commander, (list, tuple)):
-        names = [n.strip() for n in commander if isinstance(n, str) and n.strip()]
-        if not names:
-            return None
-        # A one-name list is stored as a plain string, which is the shape the
-        # web backend's schema (DeckOut.commander: Optional[str]) reads back.
-        return names[0] if len(names) == 1 else names
-    raise ValueError(
-        "commander must be a card name, or a list of names for partner commanders."
-    )
 
 
 @mcp.tool()
