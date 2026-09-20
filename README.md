@@ -87,8 +87,10 @@ https://docs.claude.com if the above location doesn't apply to your setup.
 
 The GUI gives you a visual deck editor: type-grouped card lists, mana curve
 and color charts, drag-free qty/tag editing, decklist paste-import/export,
-and a command bar that runs real Claude turns (with the deckforge tools)
-against the deck you're viewing.
+a "Built in paper" toggle per deck (see *Decks you have already built*
+below), and a command bar that runs real Claude turns (with the deckforge
+tools) against the deck you're viewing. The command bar keeps a scrolling
+history and shows card images for whatever Claude actually discussed.
 
 ```bash
 # Backend
@@ -124,13 +126,16 @@ For frontend development with hot reload, run `npm run dev` in
 Once both are loaded, in a fresh conversation try:
 
 - "Search for cheap green ramp creatures with power 4 or more"
-- "Import this decklist: [paste]"
+- "Help me build a Commander deck around Baral, Chief of Compliance"
+- "Import this deck: https://moxfield.com/decks/<id>"
 - "Tag my Nelly Borca deck by theme"
-- "Import my collection CSV: [paste]" then "What do I still need to buy for Nelly Borca?"
-- "My friend Alex sent me his collection CSV, it's his — import it" then
-  "Build a purchase plan for Nelly Borca: check mine first, then Alex's,
-  then give me a TCGPlayer paste for the rest"
-- "Export my Nelly Borca deck for Arena"
+- "My collection export is in ~/Downloads — import it" then
+  "What do I still need to buy for Nelly Borca?"
+- "My friend Alex shared his collection: https://moxfield.com/collection/<id>
+  — import it as his" then "Build a purchase plan for Nelly Borca: check
+  mine first, then Alex's, then buy the rest"
+- "Mark Nelly Borca as built in paper"
+- "Export my Nelly Borca deck so I can paste it into Moxfield"
 - "Open the deckforge GUI"
 
 In the GUI itself, the "Ask Claude" command bar accepts free-text
@@ -143,11 +148,34 @@ name lookups; use the command bar when you want reasoning.
 ## Buying the rest on TCGPlayer
 
 `purchase_plan` handles the full "check mine, then a friend's, then buy the
-remainder" workflow in one call and returns a `tcgplayer_paste` field —
-plain text formatted for TCGPlayer's **Mass Entry** tool. Paste it in and
-let TCGPlayer's own optimizer pick the lowest-cost, fewest-seller
+remainder" workflow in one call, and hands each half back in the shape it
+actually gets used in:
+
+- **The friend's list becomes a CSV** (default `~/Downloads`, override with
+  `out_dir`), path returned as `friend_csv_path`. A friend needs a file they
+  can open, sort and tick off, not a paste blob. Both halves are priced.
+- **The buy list goes to your clipboard**, ready to paste into TCGPlayer's
+  **Mass Entry** tool at `tcgplayer_url`. `clipboard_copied` reports whether
+  that worked (it's best-effort and fails quietly on a headless box), and
+  `tcgplayer_paste` is returned either way.
+
+Let TCGPlayer's own optimizer pick the lowest-cost, fewest-seller
 combination; that's a solved problem on their end and not something this
 project re-implements.
+
+Mass Entry matches on the typed card name, which can miss for a set too new
+for its index or a name with an accent in it. Two fields cover that:
+`non_ascii_names` flags lines to watch **before** you paste, and
+`tcgplayer_share_url` is a link that prefills the cart by TCGPlayer product
+id, skipping name matching entirely. Use the link as a fallback, not the
+default — a product id names one specific printing, so it pins the cart to
+whatever printing Scryfall resolved and gives up the cheapest-seller
+optimization. `tcgplayer_share_omitted` names any card with no product id.
+
+Planning covers the **mainboard only**. A Commander deck has no sideboard,
+so what Moxfield stores there is a maybeboard — cards you're considering,
+not cards you mean to buy. Pass `include_sideboard=True` for a 60-card
+format.
 
 DeckForge never places an order or touches your TCGPlayer account — there's
 no TCGPlayer connector available (checked as of writing), and even if there
@@ -157,22 +185,64 @@ paying.
 ## Multiple collections
 
 Collections are stored by name under `~/.deckforge/collections/` — yours is
-`default` unless you say otherwise. To build a purchase list for someone
-else, just say who it's for when you paste their CSV (e.g. "this is my
-friend Alex's collection") and Claude will store it under its own name so
-it never overwrites yours. Use `collection_list` to see everything stored,
-and `collection_delete` to remove one you no longer need.
+`default` unless you say otherwise. Two ways in:
+
+- **A Moxfield CSV export** → `collection_import_csv`. Give it `csv_path`
+  (the file on disk), not the file's contents — a few thousand rows pasted
+  through a tool call is how rows get silently dropped. It returns
+  `rows_parsed` so you can check it against the file's line count.
+- **A shared Moxfield collection link** (`moxfield.com/collection/<id>`) →
+  `moxfield_fetch_collection`, no CSV needed. Works only for collections the
+  owner has shared publicly; a private one errors, and the answer then is to
+  ask them for a CSV. It walks every page (Moxfield serves 100 rows at a
+  time) and returns `rows_fetched` next to Moxfield's own `rows_reported`.
+
+To build a purchase list for someone else, say who it's for and Claude
+stores it under its own name (`friend_alex`) so it never overwrites yours.
+Use `collection_list` to see everything stored, and `collection_delete` to
+remove one.
+
+## Decks you have already built
+
+A card sleeved in a deck sitting on your shelf isn't available for the next
+one. Mark a deck `assembled` — via the GUI's "Built in paper" toggle, or by
+asking Claude — and purchase planning stops counting its cards as free.
+They come back under `committed_elsewhere`, naming the decks holding them,
+because "your Rogue's Passage is in Nelly Borca" is something you can act on
+by unbuilding a deck instead of buying a card.
+
+The deck being planned never counts against itself, basic lands are never
+treated as committed, and only *your* collection shrinks this way — a
+friend's copies are unaffected by what you've built. Pass
+`account_for_assembled=False` for the plain collection-only comparison.
+
+Without this, planning a second deck silently under-buys: on one real deck
+the gap was 10 cards and $104, including a Rhystic Study that was already
+sleeved in another deck.
 
 ## Notes / known limits
 
 - Moxfield has no public *write* API, so there's no direct "push to
-  Moxfield" — export produces Arena-format text (via `deck_export_arena` or
-  the GUI's Export button, which also opens Moxfield's personal-decks page)
-  that pastes into Moxfield's own importer instead, which is Moxfield's
-  supported path anyway.
+  Moxfield" — export (via `deck_export_arena` or the GUI's Export button,
+  which also opens Moxfield's personal-decks page) produces text you paste
+  into Moxfield's own importer, which is their supported path anyway. It
+  defaults to Moxfield format: a commander deck gets its own `Commander`
+  section, so the importer assigns the commander instead of dumping all 100
+  cards into the maindeck. Pass `fmt="arena"` for plain `Deck`/`Sideboard`
+  blocks.
 - `moxfield_fetch_deck` only works on decks that are public or unlisted (not
   private). If it fails, paste the deck's text export and use
-  `import_decklist` (or the GUI's Import) instead.
+  `import_decklist` (or the GUI's Import) instead. Note the URL shape:
+  `/decks/` is a deck, `/collection/` is a collection and needs
+  `moxfield_fetch_collection` instead.
+- Re-importing over a deck you already have **keeps** its theme, its
+  `assembled` flag, and its per-card tags (matched by card name, not list
+  order, so a reshuffled import can't scramble them). The import reports
+  what it preserved, what it dropped, and what arrived untagged.
+- Cards are matched by name only, never by printing — any Sol Ring covers a
+  Sol Ring. Prices come from Scryfall's default printing for a name, so a
+  card with several printings may be quoted higher than the cheapest one you
+  could actually buy.
 - Prices from Scryfall are market snapshots, not live marketplace quotes.
   The GUI caches them per-card and only re-fetches on an explicit "Refresh
   prices" action.
