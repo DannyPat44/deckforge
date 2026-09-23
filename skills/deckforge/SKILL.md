@@ -240,6 +240,8 @@ rather than building a purchase list on an import you know is short. It's an
 unofficial API that Moxfield has asked people not to hammer, so import once
 and reuse the stored collection; don't re-fetch it for every question.
 
+The person's own collection needs no link. Moxfield's UI keeps it at `/collection` with no id in it, and the endpoint that lists a collection by username answers 401 -- it wants a login, which this tool does not have and must not try to get. Their public profile at `/v1/users/<name>` carries `collectionPublicId`, so `moxfield_sync` resolves `default` from the username by itself. If their collection is not public the sync says so and names the setting, rather than reporting a generic failure.
+
 Import collections from a file with `collection_import_csv`. Whenever the CSV exists as
 a file on disk — "my export is in Downloads", a path they pasted, a file you
 located yourself — pass `csv_path` and let the server read it directly:

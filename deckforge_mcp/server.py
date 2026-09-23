@@ -719,7 +719,55 @@ def _moxfield_collection_probe(collection_id, session):
     return res.json()
 
 
-def _sync_collections(session, pace, dry_run, collection_sources):
+MOXFIELD_USER_URL = f"{MOXFIELD_API_BASE}/v1/users"
+
+
+def _moxfield_own_collection_id(user: str, session=None, timeout: float = 15):
+    """
+    The user's own collection id, read off their public profile.
+
+    Moxfield's UI keeps your collection at /collection with no id in it, and
+    the endpoint that lists a collection by username answers 401 -- it wants
+    a logged-in session, which this tool does not have and will not try to
+    get. But the public profile at /v1/users/<name> carries
+    `collectionPublicId` alongside `collectionVisibility`, and that id works
+    against the same public endpoint a friend's shared link uses.
+
+    Returns (collection_id, note). collection_id is None when the profile
+    cannot be read or the collection is not public -- in which case the note
+    says which, because "make your collection public" and "Moxfield is down"
+    need different responses from the person.
+    """
+    user = str(user or "").strip()
+    if not user:
+        return None, "no username given"
+    getter = session.get if session is not None else requests.get
+    try:
+        res = getter(f"{MOXFIELD_USER_URL}/{user}", timeout=timeout, headers=REQUEST_HEADERS)
+    except Exception as exc:
+        return None, f"could not read the Moxfield profile for '{user}': {exc}"
+    if res.status_code == 404:
+        return None, f"no Moxfield profile named '{user}'"
+    if not res.ok:
+        return None, f"Moxfield returned {res.status_code} for the profile of '{user}'"
+    try:
+        data = res.json()
+    except ValueError:
+        return None, f"unreadable profile payload for '{user}'"
+    visibility = str(data.get("collectionVisibility") or "").lower()
+    collection_id = str(data.get("collectionPublicId") or "").strip()
+    if not collection_id:
+        return None, f"'{user}' has no collectionPublicId on their public profile"
+    if visibility and visibility != "public":
+        return None, (
+            f"'{user}' has their collection set to '{visibility}'. Only a public "
+            "collection can be read without logging in; change it in Moxfield's "
+            "collection settings, or export a CSV and import that instead."
+        )
+    return collection_id, None
+
+
+def _sync_collections(session, pace, dry_run, collection_sources, user=None):
     overrides = {}
     for name, source in (collection_sources or {}).items():
         if str(source or "").strip():
@@ -739,13 +787,26 @@ def _sync_collections(session, pace, dry_run, collection_sources):
         if stem not in stored:
             targets.append({"name": override["name"], "source": override["source"], "stored": False})
 
+    own_collection_id, own_collection_note = (None, None)
+    if user:
+        own_collection_id, own_collection_note = _moxfield_own_collection_id(user, session)
+
     synced, skipped, failed = [], [], []
     for target in sorted(targets, key=lambda t: t["name"]):
         name, source = target["name"], target["source"]
+        if not source and own_collection_id and _collection_key(name) == _collection_key(DEFAULT_COLLECTION):
+            # Your own collection has no share link to paste -- Moxfield's UI
+            # keeps it at /collection with no id. The public profile has the
+            # id, so resolve it rather than making you hunt for one.
+            source = f"{MOXFIELD_API_BASE}/v1/collections/{own_collection_id}"
+            target["resolved_from_profile"] = True
         if not source:
             skipped.append({
                 "collection": name,
                 "reason": (
+                    f"{own_collection_note}. " if own_collection_note and
+                    _collection_key(name) == _collection_key(DEFAULT_COLLECTION) else ""
+                ) + (
                     "no Moxfield source recorded — it was imported from a CSV, or stored before "
                     "sources were recorded. Re-run moxfield_fetch_collection(<share link>, "
                     f"'{name}') once to link it, or pass collection_sources={{'{name}': '<link>'}}."
@@ -880,7 +941,7 @@ def moxfield_sync(
     if include_decks:
         report["decks"] = _sync_decks(user, session, pace, dry_run, extra_deck_ids)
     if include_collections:
-        report["collections"] = _sync_collections(session, pace, dry_run, collection_sources)
+        report["collections"] = _sync_collections(session, pace, dry_run, collection_sources, user)
     report["requests_made"] = counter["requests"]
 
     decks = report.get("decks") or {}
