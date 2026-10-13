@@ -182,6 +182,65 @@ no TCGPlayer connector available (checked as of writing), and even if there
 were, purchasing is something you'd do yourself, reviewing the cart before
 paying.
 
+## A token box for all your decks
+
+`deck_tokens` lists every distinct token and emblem your saved decks can
+make, one row each, for building a single shared token box. The list comes
+from Scryfall, which links each card to the tokens it makes. Printings of
+the same token collapse into one row. Tokens that share a name but differ
+in size, color or text (a 1/1 flying Spirit and a 3/1 one) get separate
+rows, because they're different cards in the box. Each row says which cards
+in which decks make it.
+
+To find out what you already have, scan your tokens into your Moxfield
+collection, pull it, and run `deck_tokens` again. Owned tokens are matched
+by exact printing, never by name, since "Starscape Cleric" is both a card and
+a token. Each row comes back `have`, `missing`, or `check` (you own
+something with that name but DeckForge can't tell which printing, which
+happens with a CSV that has no collector numbers).
+
+For what's missing, it finds the cheapest paper printing on TCGplayer and
+returns a link that fills a cart with one of each (`tcgplayer_share_url`).
+Some tokens only came in Commander decks and have no TCGplayer product id.
+Those are listed under `no_product_id` for searching by hand. The full
+checklist is written to `~/Downloads/token_box_<date>.csv`.
+
+Scryfall limits how fast it can be queried, so the tool waits between
+requests and a full run takes about a minute. If Scryfall still pushes back,
+the tool stops and says the list is incomplete instead of retrying.
+
+## Tracking what you ordered
+
+TCGplayer splits one cart into an order per seller, so one buy can mean 25+
+packages, most with no tracking number. The reliable signal that one arrived
+is its cards turning up in your collection, so that is what DeckForge checks.
+
+1. **Right after ordering**, give Claude your order history page
+   (`store.tcgplayer.com/myaccount/orderhistory`, every page of it) and
+   ask it to record the orders. `order_import_tcgplayer` stores them as a
+   batch, together with a snapshot of your collection as it is right then.
+2. **As mail comes in**, log the cards in your Moxfield collection.
+3. **Ask "what's arrived?"** `order_status` re-pulls your collection and
+   matches every copy gained since the snapshot to an order. Each order is
+   arrived, partial or outstanding, and the report leads with what arrived
+   since the last check.
+
+The snapshot is why a card you already owned a copy of doesn't show up
+as arrived. It's also why the orders should be recorded before you log
+any of them.
+
+It also reports cards you gained that weren't in any order (a friend's,
+a local buy, a typo), and cards you now have fewer of than at the snapshot
+(usually a row deleted by accident while logging).
+
+While orders are outstanding, `purchase_plan` lists their cards under
+`on_order`, naming the seller, and leaves them off both the friend's list
+and the TCGplayer paste.
+
+Batches live in `~/.deckforge/orders/<batch>.json`. `order_list` shows them
+and `order_delete` removes one once it's done. DeckForge only ever reads
+text you give it and never contacts TCGplayer.
+
 ## Multiple collections
 
 Collections are stored by name under `~/.deckforge/collections/` — yours is
@@ -252,7 +311,7 @@ deckforge_web/backend/venv/bin/python3 -m pip install -r deckforge_web/backend/r
 
 247 tests over the Python side: CSV collection import, decklist text parsing,
 deck save/tag round-trips, the Moxfield deck and collection importers,
-Scryfall lookups, purchase lists and purchase planning, and the web
+Scryfall lookups, purchase lists and purchase planning, order tracking, token lists, and the web
 backend's deck routes. Each of the nine bugs fixed so far has a regression
 test named after the commit that fixed it.
 

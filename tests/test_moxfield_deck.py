@@ -272,3 +272,14 @@ def test_unreachable_moxfield_raises_rather_than_saving_a_partial_deck(
     with pytest.raises(requests.RequestException):
         server.moxfield_fetch_deck(DECK_ID, save_as="Greed")
     assert list(store.DECKS_DIR.glob("*.json")) == []
+
+
+def test_a_reordered_deck_is_the_same_deck(server):
+    """Moxfield serves a deck's cards in a different order per request, so
+    an order-sensitive compare made every sync report every deck changed."""
+    deck = {"name": "D", "main": [{"name": "Sol Ring", "qty": 1, "tags": ["ramp"]},
+                                  {"name": "Island", "qty": 24}], "side": []}
+    reordered = dict(deck, main=list(reversed(deck["main"])))
+    assert server._same_deck(deck, reordered)
+    assert not server._same_deck(deck, dict(deck, main=[{"name": "Island", "qty": 23}, deck["main"][0]]))
+    assert not server._same_deck(deck, dict(deck, main=[{"name": "Sol Ring", "qty": 1}, deck["main"][1]]))

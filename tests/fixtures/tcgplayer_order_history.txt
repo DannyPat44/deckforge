@@ -1,0 +1,171 @@
+Welcome back, someone@example.com - [Logout]
+Order History
+
+Orders Placed in
+Last 30 Days
+Viewing 1 - 4 of 4 order(s) placed in the last 30 days
+
+ORDER DATE
+September 22, 2026 CHANNEL
+TCG Marketplace ORDER NUMBER
+04D47C30-9D922D-FA73F
+
+ORDER SUMMARY
+
+Quantity: 4
+Subtotal: $28.13
+Shipping: $0.99
+Sales Tax (WA): $3.34
+Total: $32.46
+SHIP TO
+Test Buyer
+1 Example St
+SEATTLE, WA 98101
+US BILL TO
+Test Buyer
+1 Example St
+SEATTLE, WA 98101
+US SHIPPED AND SOLD BY
+Game Underground
+
+SHIPPED WITH TRACKING:
+9300111043900387011034
+Standard (est.delivery by October 07, 2026) - $0.99
+
+ITEMS DETAILS PRICE QUANTITY
+
+Cavern-Hoard Dragon
+Commander: The Lord of the Rings: Tales of Middle-earth
+Rarity: R
+Condition: Lightly Played $18.63 1
+
+Counterspell
+Double Masters
+Rarity: U
+Condition: Near Mint $1.08 2
+
+Hellkite Charger
+Modern Masters 2015
+Rarity: R
+Condition: Lightly Played $2.58 1
+
+ORDER DATE
+September 22, 2026 CHANNEL
+TCG Marketplace ORDER NUMBER
+089C84E2-5D7D6C-8735E
+
+ORDER SUMMARY
+
+Quantity: 1
+Subtotal: $6.25
+Shipping: $0.00
+Sales Tax (WA): $0.66
+Total: $6.91
+SHIP TO
+Test Buyer
+1 Example St
+SEATTLE, WA 98101
+US BILL TO
+Test Buyer
+1 Example St
+SEATTLE, WA 98101
+US SHIPPED AND SOLD BY
+Crimson Beherit
+
+SHIPPED WITHOUT TRACKING
+Standard (est.delivery by October 07, 2026) - $0.00
+
+ITEMS DETAILS PRICE QUANTITY
+
+Dragon-Cursed Halls (Borderless)
+The Hobbit: Eternal-Legal
+Rarity: R
+Condition: Near Mint $6.25 1
+
+ORDER DATE
+September 22, 2026 CHANNEL
+TCG Marketplace TCGPLAYER DIRECT #
+260922-E137
+
+ORDER SUMMARY
+
+Quantity: 3
+Subtotal: $1,024.79
+Shipping: $0.00
+Sales Tax (WA): $6.14
+Total: $1,030.93
+SHIP TO
+Test Buyer
+1 Example St
+SEATTLE, WA 98101
+US BILL TO
+Test Buyer
+1 Example St
+SEATTLE, WA 98101
+US SHIPPED BY
+
+TCGplayer Direct
+
+SHIPPED WITH TRACKING:
+0014190225451155703198104358303
+Standard (est.delivery by October 07, 2026) - $0.00
+
+ITEMS DETAILS PRICE QUANTITY
+
+Gloin, Dwarf Emissary
+The Lord of the Rings: Tales of Middle-earth
+Sold by WFGamingCo
+Rarity: R
+Condition: Near Mint $0.40 1
+
+Counterspell
+Commander Masters
+Sold by Lore Alley
+Rarity: U
+Condition: Near Mint $1.00 1
+
+Mox Diamond
+Stronghold
+Sold by Frost Giant Games
+Rarity: R
+Condition: Lightly Played $1,023.39 1
+
+ORDER DATE
+September 21, 2026 CHANNEL
+TCG Marketplace ORDER NUMBER
+65230068-577510-1BEE5
+
+ORDER SUMMARY
+
+Quantity: 2
+Subtotal: $0.75
+Shipping: $1.49
+Sales Tax (WA): $0.24
+Total: $2.48
+SHIP TO
+Test Buyer
+1 Example St
+SEATTLE, WA 98101
+US BILL TO
+Test Buyer
+1 Example St
+SEATTLE, WA 98101
+US SHIPPED AND SOLD BY
+TalonTCG
+
+SHIPPED WITHOUT TRACKING
+Standard (est.delivery by October 07, 2026) - $1.49
+
+ITEMS DETAILS PRICE QUANTITY
+
+Treasure Map
+Ixalan
+Rarity: R
+Condition: Near Mint $0.25 1
+
+Pirate's Pillage
+Rivals of Ixalan
+Rarity: U
+Condition: Near Mint $0.50 1
+
+FIRST123LAST

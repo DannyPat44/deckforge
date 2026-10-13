@@ -41,6 +41,12 @@ UI_INTENTIONALLY_OMITS = {
     "purchase_list": "purchase planning is a conversation, not a form; output is a CSV and a clipboard paste",
     "purchase_plan": "same",
     "format_tcgplayer_mass_entry": "pure formatting helper, not a user-facing action",
+    # --- order tracking: MCP-only by decision (2026-09-26) ---
+    "order_import_tcgplayer": "orders arrive as TCGplayer page text read through Claude; chosen MCP-only when the feature was built",
+    "order_status": "same; the report (arrived / waiting / unmatched gains) is read in conversation",
+    "order_list": "same",
+    "order_delete": "same",
+    "deck_tokens": "a report whose output is a CSV checklist and a TCGplayer link; chosen MCP-only (2026-09-26)",
     # --- sync ---
     "moxfield_sync": "long-running and multi-step; belongs in a conversation that can report per-deck results",
     # moxfield_fetch_deck is deliberately NOT listed. This test found that the

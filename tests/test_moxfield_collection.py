@@ -242,3 +242,17 @@ def test_the_owner_name_is_reported(fake_collection, server):
 def test_an_unreachable_moxfield_raises(offline, server):
     with pytest.raises(requests.RequestException):
         server.moxfield_fetch_collection("abc123", "friend_chad")
+
+
+def test_each_printing_records_which_printing_it_is(fake_collection, server, moxfield_collection_page):
+    """deck_tokens matches owned tokens by exact printing: a name alone
+    can't tell a 1/1 Spirit token from a 3/1, or a token from the card."""
+    import copy
+    row = copy.deepcopy(moxfield_collection_page["data"][0])
+    row["card"] = dict(row["card"], name="Spirit", set="tmh3", cn="4", scryfall_id="abc-123", isToken=True)
+    fake_collection.with_explicit_rows([row])
+    server.moxfield_fetch_collection("abc123", "friend_chad")
+
+    printing = server._load_collection("friend_chad")[0]["printings"][0]
+    assert (printing["set"], printing["cn"], printing["scryfall_id"], printing["is_token"]) == (
+        "tmh3", "4", "abc-123", True)

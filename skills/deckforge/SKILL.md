@@ -351,6 +351,55 @@ Mass Entry optimizer (not this tool) is what picks the lowest-cost,
 fewest-seller combination — this skill's job ends at handing over a clean
 list.
 
+## Tokens
+
+For "what tokens do my decks make", "build a token box", or "which tokens
+do I still need", call `deck_tokens`. It covers every saved deck unless
+`deck_names` narrows it, and returns one row per distinct token (name, size,
+colors, text) with the decks and cards that make it. It takes about a
+minute because Scryfall is queried slowly on purpose, so tell the person
+before running it and don't re-run it to answer follow-up questions. Work
+from the result you have.
+
+Ownership comes from their collection, matched by exact printing. If they
+say they've scanned tokens in, pull their collection first
+(`moxfield_sync` or `moxfield_fetch_collection` into `default`), then run it.
+Report `have` / `missing` counts, list `check` rows as things to look for
+in their box before ordering, and give `tcgplayer_share_url` (one of each
+missing token, cheapest paper printing) with `to_get_estimated_usd`.
+Tokens in `no_product_id` need a manual search on TCGplayer. Emblems and
+the Copy helper are never in the buy list. If `warning` is present, say
+the list is incomplete and don't hand over the buy link as final.
+
+## Tracking orders until they arrive
+
+After the person places TCGplayer orders, record them with
+`order_import_tcgplayer`. The input is the text of their order-history page
+(https://store.tcgplayer.com/myaccount/orderhistory): read it from their
+browser if a browser tool is available and they're logged in, or ask them
+to select-all and paste it. It shows 10 orders per page
+(`?PageNumber=2`, ...), so collect every page, save the text to a file
+and pass `text_path`, then compare `orders_added` to the page's
+"Viewing 1 - 10 of N" count. Never enter their TCGplayer password.
+
+Record orders BEFORE they log any arrivals. A new batch snapshots their
+collection as its baseline, and arrival means "copies gained since then".
+If they've already logged some, ask whether a collection stored from
+before exists and pass it as `baseline_collection`; otherwise say the
+baseline is late and arrivals already logged won't be counted.
+
+When they say they've logged new cards ("pull", "what's arrived"), call
+`order_status`. It re-pulls their collection from Moxfield first. Lead
+with `newly_arrived` and the arrived/outstanding counts, then list
+`waiting` biggest first, noting which have tracking. Surface
+`fewer_than_baseline` (usually a row deleted while logging) and
+`unmatched_gains` (friend's cards, local buys, typos) as things to look
+at, and never present them as problems with the orders.
+
+`purchase_plan` takes on-order cards out of the gap before asking the
+friend or TCGplayer, and lists them under `on_order` with seller and
+order number, so a card in the mail is never bought twice.
+
 ## Exporting
 
 `deck_export_arena` produces Moxfield-format text by default: a commander

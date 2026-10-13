@@ -217,3 +217,10 @@ def test_collection_list_and_delete(server, tmp_path):
 
 def test_collection_get_of_an_unknown_name_is_empty_not_an_error(server):
     assert server.collection_get("never_imported") == []
+
+
+def test_the_collector_number_is_kept(server, tmp_path):
+    path = write_csv(tmp_path, [["1", "Spirit", "tmh3", "", "NM", "4"]],
+                     header="Count,Name,Edition,Foil,Condition,Collector Number\n")
+    server.collection_import_csv(csv_path=str(path), collection_name="default")
+    assert server._load_collection("default")[0]["printings"][0]["cn"] == "4"
