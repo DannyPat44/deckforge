@@ -47,9 +47,12 @@ from deckforge_shared.storage import (
     forget_deck_link,
     rename_deck,
     collection_links,
+    collection_source,
     set_collection_source,
     forget_collection_link,
 )
+from deckforge_shared import orders as order_store
+from deckforge_shared import tokens as token_tools
 from deckforge_shared.scryfall_common import SCRYFALL_BASE, REQUEST_HEADERS, _simplify_card
 from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text, _primary_face, _normalize_commander
 
@@ -304,6 +307,11 @@ def moxfield_fetch_collection(url_or_id: str, collection_name: str) -> dict:
             "qty": qty,
             "foil": bool(row.get("isFoil")) or (row.get("finish") or "nonFoil") != "nonFoil",
             "condition": row.get("condition", "") or "",
+            # Which exact printing: a name alone can't tell a 1/1 Spirit token
+            # from a 3/1 one, or the Starscape Cleric token from the card.
+            "cn": card.get("cn", "") or "",
+            "scryfall_id": card.get("scryfall_id") or None,
+            "is_token": bool(card.get("isToken")),
         })
 
     entries = [
@@ -478,6 +486,28 @@ def _local_deck_index() -> tuple:
     return decks, errors
 
 
+def _same_deck(a: dict, b: dict) -> bool:
+    """
+    Whether two saved-deck dicts hold the same deck, ignoring card order.
+
+    Moxfield returns a deck's cards in a different order from one request to
+    the next, so comparing the lists as lists called every deck "changed" on
+    every sync -- 9 of 10 in a sync run minutes after one of them had been
+    imported. Each card is compared as (name, qty, tags), so a change in
+    count or tagging still counts.
+    """
+    def normalized(deck):
+        out = dict(deck)
+        for board in ("main", "side"):
+            out[board] = sorted(
+                (str(c.get("name")), c.get("qty"), tuple(c.get("tags") or ()))
+                for c in deck.get(board) or []
+            )
+        return out
+
+    return normalized(a) == normalized(b)
+
+
 def _sync_one_deck(cand, local, session, pace, dry_run):
     """
     Fetches one Moxfield deck and writes it over the local deck it belongs to
@@ -548,7 +578,7 @@ def _sync_one_deck(cand, local, session, pace, dry_run):
     carried = carry_forward_on_import(existing, deck)
 
     renamed_from = local["name"] if (local and local["name"] != target) else None
-    unchanged = bool(existing) and not renamed_from and deck == existing
+    unchanged = bool(existing) and not renamed_from and _same_deck(deck, existing)
 
     if not dry_run and not unchanged:
         if renamed_from:
@@ -1208,6 +1238,7 @@ def collection_import_csv(
             "qty": qty,
             "foil": bool(row.get("Foil", "")),
             "condition": row.get("Condition", ""),
+            "cn": row.get("Collector Number", "") or "",
         })
 
     entries = [
@@ -1534,6 +1565,7 @@ def purchase_plan(
     friend_collection: Optional[str] = None,
     include_prices: bool = True,
     account_for_assembled: bool = True,
+    account_for_orders: bool = True,
     include_sideboard: bool = False,
     write_friend_csv: bool = True,
     copy_tcgplayer_to_clipboard: bool = True,
@@ -1544,6 +1576,11 @@ def purchase_plan(
     your own collection (my_collection) and, if given, a friend's collection
     (friend_collection — the name you imported it under). Splits the gap into:
       - "own": cards you already have, nothing needed
+      - "on_order": cards you don't have yet but already ordered and are
+        still waiting on (see order_import_tcgplayer), each naming the
+        seller and order number. They are taken out of the gap before the
+        friend or TCGplayer is asked, so a card already in the mail is
+        never bought twice. Pass account_for_orders=False to ignore orders.
       - "from_friend": cards you don't own but the friend does — buy from them
       - "to_buy": cards neither of you own — needs to be purchased elsewhere
       - "committed_elsewhere": cards you own but have sleeved into another
@@ -1598,12 +1635,29 @@ def purchase_plan(
     else:
         available_mine, committed_elsewhere = have_mine, []
 
-    from_friend, to_buy = [], []
+    # Orders only ever describe cards on their way to MY collection.
+    orders_applied = account_for_orders and _is_own_collection(my_collection)
+    pending = {}
+    if orders_applied:
+        pending = order_store.on_order(order_store.collection_counts(_load_collection(my_collection)))
+
+    from_friend, to_buy, on_order = [], [], []
     for key, info in needed.items():
         owned = available_mine.get(key, 0)
         gap = info["qty"] - owned
         if gap <= 0:
             continue
+        coming = pending.get(order_store.order_card_key(info["name"]))
+        if coming:
+            take = min(gap, coming["qty"])
+            on_order.append({
+                "name": info["name"],
+                "qty": take,
+                "orders": [{"seller": o["seller"], "number": o["number"]} for o in coming["orders"]],
+            })
+            gap -= take
+            if gap <= 0:
+                continue
         friend_has = have_friend.get(key, 0)
         take_from_friend = min(gap, friend_has)
         still_short = gap - take_from_friend
@@ -1655,6 +1709,8 @@ def purchase_plan(
 
     return {
         "deck": deck_name,
+        "on_order": sorted(on_order, key=lambda m: m["name"]),
+        "accounted_for_orders": orders_applied,
         "from_friend": from_friend_sorted,
         "friend_csv_path": friend_csv_path,
         "to_buy": sorted(to_buy, key=lambda m: -m["qty"]),
@@ -1679,6 +1735,572 @@ def format_tcgplayer_mass_entry(cards: list) -> str:
     total cost across the fewest sellers.
     """
     return "\n".join(f"{c['qty']} {c['name']}" for c in cards)
+
+
+# ---------------------------------------------------------------------
+# Tokens
+# ---------------------------------------------------------------------
+TOKEN_SECTION_ORDER = ["White", "Blue", "Black", "Red", "Green", "Multicolor", "Colorless", "Emblem", "Helper"]
+
+# Seconds between Scryfall requests in the token lookups. Scryfall's search
+# and collection endpoints are limited to a few requests a second; 100ms
+# spacing earned a 429 here.
+SCRYFALL_SEARCH_DELAY = 0.5
+
+
+def _scryfall_raw(identifiers: list) -> tuple:
+    """
+    Batched /cards/collection lookup returning Scryfall's full card objects
+    (all_parts included, which _simplify_card drops). Accepts any identifier
+    shape Scryfall does: {"name"}, {"id"}, {"set", "collector_number"}.
+
+    Returns (cards, not_found, failed_batches). A failed batch is counted,
+    not raised, so one bad request doesn't sink a whole token report --
+    but the caller says so rather than presenting a short list as complete.
+    """
+    cards, not_found, failed = [], [], 0
+    for i in range(0, len(identifiers), 75):
+        if i:
+            time.sleep(SCRYFALL_SEARCH_DELAY)
+        try:
+            res = requests.post(
+                f"{SCRYFALL_BASE}/cards/collection",
+                json={"identifiers": identifiers[i : i + 75]},
+                headers=REQUEST_HEADERS,
+                timeout=30,
+            )
+        except requests.RequestException:
+            failed += 1
+            continue
+        if res.status_code == 429:
+            # Keep going and Scryfall blocks the address; count the rest as failed.
+            failed += len(range(i, len(identifiers), 75))
+            break
+        if not res.ok:
+            failed += 1
+            continue
+        body = res.json()
+        cards.extend(body.get("data", []))
+        not_found.extend(body.get("not_found", []))
+    return cards, not_found, failed
+
+
+SCRYFALL_TOKEN_SEARCH_BATCH = 20
+
+
+def _cheapest_paper_printings(oracle_ids: list) -> tuple:
+    """
+    The cheapest paper printing TCGplayer sells of each token, as
+    ({oracle_id: {"tcgplayer_id", "price_usd", "set"}}, rate_limited).
+
+    all_parts points at ONE printing of a token -- often the newest
+    Commander product's, which TCGplayer frequently doesn't list on its own.
+    Any printing with the same oracle id is the same token at the table, so
+    for a box of one-each the cheapest buyable copy is the right one.
+
+    Searches 20 tokens per query ("oracleid:a or oracleid:b ...") rather than
+    one each: Scryfall's search endpoint is rate-limited well below its
+    card endpoints, and one search per token got this tool a 429 with a
+    warning that ignoring it leads to a network block. A 429 therefore stops
+    the lookup outright; the caller reports the list as incomplete.
+    """
+    best, rate_limited = {}, False
+    ids = [i for i in dict.fromkeys(oracle_ids) if i]
+    for start in range(0, len(ids), SCRYFALL_TOKEN_SEARCH_BATCH):
+        batch = ids[start : start + SCRYFALL_TOKEN_SEARCH_BATCH]
+        url = f"{SCRYFALL_BASE}/cards/search"
+        params = {"q": "(" + " or ".join(f"oracleid:{i}" for i in batch) + ") -is:digital",
+                  "unique": "prints", "include_extras": "true", "order": "usd", "dir": "asc"}
+        while url:
+            time.sleep(SCRYFALL_SEARCH_DELAY)
+            try:
+                res = requests.get(url, params=params, headers=REQUEST_HEADERS, timeout=30)
+            except requests.RequestException:
+                break
+            if res.status_code == 429:
+                return best, True
+            if not res.ok:
+                break
+            body = res.json()
+            for c in body.get("data", []):
+                oid = c.get("oracle_id") or (c.get("card_faces") or [{}])[0].get("oracle_id")
+                if oid in best or not c.get("tcgplayer_id"):
+                    continue
+                # Results are cheapest first, but unpriced printings sort
+                # last, so the first one seen with an id is the one to buy.
+                best[oid] = {"tcgplayer_id": c["tcgplayer_id"], "set": c.get("set"),
+                             "price_usd": (c.get("prices") or {}).get("usd")}
+            url, params = (body.get("next_page"), None) if body.get("has_more") else (None, None)
+    return best, rate_limited
+
+
+def _write_token_csv(rows: list, out_dir: Optional[str]) -> str:
+    target = Path(out_dir).expanduser() if out_dir else Path.home() / "Downloads"
+    target.mkdir(parents=True, exist_ok=True)
+    path = target / f"token_box_{time.strftime('%Y%m%d')}.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["Owned", "Status", "Section", "Token", "P/T", "Colors", "Text", "Made by"])
+        w.writeheader()
+        for r in rows:
+            w.writerow({
+                "Owned": r["owned"],
+                "Status": r["status"],
+                "Section": r["section"],
+                "Token": r["name"],
+                "P/T": r["pt"],
+                "Colors": r["colors"],
+                "Text": r["text"],
+                "Made by": "; ".join(f"{d}: {', '.join(cs)}" for d, cs in r["made_by"].items()),
+            })
+    return str(path)
+
+
+@mcp.tool()
+def deck_tokens(
+    deck_names: Optional[list] = None,
+    collection_name: str = DEFAULT_COLLECTION,
+    include_sideboard: bool = False,
+    write_csv: bool = True,
+    out_dir: Optional[str] = None,
+) -> dict:
+    """
+    Every distinct token and emblem your decks can make, one row each, and
+    which of them you already own -- the checklist for a shared token box.
+
+    Covers every saved deck unless deck_names narrows it. Tokens come from
+    Scryfall's all_parts for each card in the mainboard (commander included;
+    include_sideboard adds the sideboard). Printings of the same token
+    collapse to one row; tokens that share a name but differ in size, color
+    or text stay separate, because they are different cards in the box.
+    Each row names the cards and decks that make it ("made_by").
+
+    Ownership is read from collection_name (your own by default), matched by
+    exact printing -- Scryfall id, or set + collector number -- never by name
+    alone, since "Spirit" is four different tokens here and "Starscape
+    Cleric" is also a card. A row is:
+      - "have": you own at least one copy of that exact token
+      - "missing": you don't
+      - "check": you own something by that name that couldn't be pinned to
+        a printing (an old CSV import with no collector numbers) -- look in
+        the box before ordering
+    Scanned tokens reach this through the collection: scan them into your
+    Moxfield collection, pull it (moxfield_sync or moxfield_fetch_collection),
+    then run this.
+
+    "to_get" is the missing tokens (not emblems or the Copy helper), and
+    "tcgplayer_share_url" prefills a TCGplayer cart with one of each by
+    product id. Some tokens only exist digitally or have no product id;
+    those come back under "no_product_id". A CSV of the whole list goes to
+    ~/Downloads (or out_dir) as "csv_path" unless write_csv is False.
+
+    Makes Scryfall requests (about one per 75 distinct cards) and never
+    changes any deck or collection.
+    """
+    if deck_names:
+        decks = {name: _load_deck_raw(name) for name in deck_names}
+    else:
+        decks = {}
+        for path in sorted(DECKS_DIR.glob("*.json")):
+            deck = json.loads(path.read_text())
+            decks[deck.get("name", path.stem)] = deck
+
+    deck_cards = {}
+    for name, deck in decks.items():
+        cards = list(deck.get("main", []))
+        if include_sideboard:
+            cards += deck.get("side", [])
+        deck_cards[name] = sorted({_primary_face(c["name"]) for c in cards if c.get("name")})
+
+    all_names = sorted({n for names in deck_cards.values() for n in names})
+    cards, not_found, failed = _scryfall_raw([{"name": n} for n in all_names])
+    by_name = {}
+    for c in cards:
+        by_name[c["name"].lower()] = c
+        by_name[_primary_face(c["name"]).lower()] = c
+
+    # token printing id -> {deck: {card names that make it}}
+    makers = {}
+    for deck_name, names in deck_cards.items():
+        for n in names:
+            card = by_name.get(n.lower())
+            if not card:
+                continue
+            for part in card.get("all_parts") or []:
+                is_emblem = (part.get("type_line") or "").startswith("Emblem")
+                if part.get("component") != "token" and not is_emblem:
+                    continue
+                if part.get("id") == card.get("id"):
+                    continue
+                makers.setdefault(part["id"], {}).setdefault(deck_name, set()).add(n)
+
+    token_cards, _, token_failed = _scryfall_raw([{"id": i} for i in sorted(makers)])
+    failed += token_failed
+
+    groups = {}
+    for t in token_cards:
+        key = token_tools.identity(t)
+        g = groups.setdefault(key, {
+            "card": t, "made_by": {}, "tcgplayer_id": None,
+            "oracle_id": t.get("oracle_id") or (t.get("card_faces") or [{}])[0].get("oracle_id"),
+        })
+        for deck_name, names in makers.get(t["id"], {}).items():
+            g["made_by"].setdefault(deck_name, set()).update(names)
+        if not g["tcgplayer_id"] and t.get("tcgplayer_id") and not t.get("digital"):
+            g["tcgplayer_id"] = t["tcgplayer_id"]
+
+    # --- ownership, by exact printing -----------------------------------
+    wanted_names = {(g["card"].get("name") or "").lower() for g in groups.values()}
+    wanted_names |= {_primary_face(n) for n in wanted_names}
+    lookups, unresolved_names = [], set()
+    for entry in _load_collection(collection_name):
+        entry_name = (entry.get("name") or "").lower()
+        if entry_name not in wanted_names:
+            continue
+        printings = entry.get("printings") or []
+        if not printings:
+            unresolved_names.add(entry_name)
+        for p in printings:
+            if "is_token" in p and not p["is_token"]:
+                continue  # the card, not the token (Starscape Cleric)
+            qty = int(p.get("qty", 0) or 0)
+            if p.get("scryfall_id"):
+                lookups.append(({"id": p["scryfall_id"]}, qty))
+            elif p.get("set") and p.get("cn"):
+                lookups.append(({"set": p["set"], "collector_number": str(p["cn"])}, qty))
+            else:
+                unresolved_names.add(entry_name)
+
+    owned = {}
+    if lookups:
+        resolved, _, owned_failed = _scryfall_raw([ident for ident, _ in lookups])
+        failed += owned_failed
+        by_id = {c["id"]: c for c in resolved}
+        by_set_cn = {(c.get("set", "").lower(), str(c.get("collector_number"))): c for c in resolved}
+        for ident, qty in lookups:
+            card = by_id.get(ident["id"]) if "id" in ident else by_set_cn.get(
+                (ident["set"].lower(), ident["collector_number"]))
+            if card and token_tools.is_token(card):
+                key = token_tools.identity(card)
+                owned[key] = owned.get(key, 0) + qty
+
+    # --- report -----------------------------------------------------------
+    rows = []
+    for key, g in groups.items():
+        info = token_tools.describe(g["card"])
+        have = owned.get(key, 0)
+        name = (info["name"] or "").lower()
+        if have:
+            status = "have"
+        elif name in unresolved_names or _primary_face(name) in unresolved_names:
+            status = "check"
+        else:
+            status = "missing"
+        section = {"emblem": "Emblem", "helper": "Helper"}.get(info["kind"]) or token_tools.color_section(info["colors"])
+        rows.append({
+            **info,
+            "section": section,
+            "made_by": {d: sorted(cs) for d, cs in sorted(g["made_by"].items())},
+            "owned": have,
+            "status": status,
+            "tcgplayer_id": g["tcgplayer_id"],
+            "oracle_id": g["oracle_id"],
+        })
+    rows.sort(key=lambda r: (TOKEN_SECTION_ORDER.index(r["section"]), r["name"] or "", r["pt"]))
+
+    to_get = [r for r in rows if r["status"] == "missing" and r["kind"] == "token"]
+    # Only for what's being bought, not the whole list.
+    cheapest, rate_limited = _cheapest_paper_printings([r["oracle_id"] for r in to_get])
+    for r in to_get:
+        found = cheapest.get(r["oracle_id"])
+        if found:
+            r["tcgplayer_id"] = found["tcgplayer_id"]
+            r["price_usd"] = found["price_usd"]
+            r["buy_set"] = found["set"]
+    with_id = [r for r in to_get if r["tcgplayer_id"]]
+    share_url = None
+    if with_id:
+        share_url = TCGPLAYER_MASS_ENTRY_URL + "&c=" + urllib.parse.quote(
+            "||".join(f"1-{r['tcgplayer_id']}" for r in with_id), safe="")
+
+    def _count(**match):
+        return sum(all(r[k] == v for k, v in match.items()) for r in rows)
+
+    result = {
+        "decks": list(decks),
+        "collection": collection_name,
+        "distinct_tokens": _count(kind="token"),
+        "emblems": _count(kind="emblem"),
+        "helpers": _count(kind="helper"),
+        "have": _count(status="have"),
+        "missing": _count(status="missing"),
+        "check": _count(status="check"),
+        "tokens": rows,
+        "to_get": [
+            {"name": r["name"], "pt": r["pt"], "colors": r["colors"], "price_usd": r.get("price_usd")}
+            for r in to_get
+        ],
+        "to_get_estimated_usd": round(sum(float(r.get("price_usd") or 0) for r in to_get), 2),
+        "tcgplayer_share_url": share_url,
+        "no_product_id": [f"{r['name']} {r['pt']}".strip() for r in to_get if not r["tcgplayer_id"]],
+        "cards_not_found": sorted(x.get("name", "") for x in not_found if x.get("name")),
+        "csv_path": _write_token_csv(rows, out_dir) if write_csv and rows else None,
+    }
+    warnings = []
+    if failed:
+        warnings.append(f"{failed} Scryfall request(s) failed, so the token list is incomplete.")
+    if rate_limited:
+        warnings.append("Scryfall rate-limited the price lookup, so some tokens lack a product "
+                        "id. Wait a minute before running this again.")
+    if warnings:
+        result["warning"] = " ".join(warnings) + " Don't order from it until a clean run."
+    return result
+
+
+# ---------------------------------------------------------------------
+# Order tracking
+# ---------------------------------------------------------------------
+# Arrival is read off the collection, not off carriers: most TCGplayer
+# packages ship untracked, and the person logs cards in Moxfield as they
+# open the mail anyway. See deckforge_shared/orders.py for why a batch keeps
+# a baseline snapshot rather than looking at what is owned.
+
+def _refresh_own_collection() -> dict:
+    """
+    Re-pulls the person's own collection from the Moxfield link it was last
+    fetched from, so an order check reads what they logged a minute ago
+    rather than whatever was on disk.
+
+    Never raises: a failed pull leaves the stored collection in place and
+    the caller reports that the check ran on it, with how old it is.
+    """
+    source = collection_source(DEFAULT_COLLECTION)
+    if not source:
+        return {
+            "refreshed": False,
+            "reason": "Your collection has no Moxfield link recorded. Run moxfield_sync "
+                      "with your username once, or import a fresh CSV, then check again.",
+        }
+    try:
+        result = moxfield_fetch_collection(source["source"], DEFAULT_COLLECTION)
+    except (requests.RequestException, ValueError) as exc:
+        return {
+            "refreshed": False,
+            "reason": f"Moxfield pull failed ({type(exc).__name__}: {exc}); checked against the stored copy.",
+        }
+    out = {"refreshed": True, "total_copies": result["total_copies"]}
+    if result.get("warning"):
+        out["warning"] = result["warning"]
+    return out
+
+
+def _collection_updated_at(collection_name: str) -> Optional[str]:
+    path = _collection_path(collection_name)
+    if not path.exists():
+        return None
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(path.stat().st_mtime))
+
+
+@mcp.tool()
+def order_import_tcgplayer(
+    text: Optional[str] = None,
+    text_path: Optional[str] = None,
+    batch_name: Optional[str] = None,
+    refresh_collection: bool = True,
+    baseline_collection: Optional[str] = None,
+) -> dict:
+    """
+    Records TCGplayer orders so their arrival can be tracked with
+    order_status, and so purchase_plan stops listing cards already ordered.
+
+    Give it the text of the order-history page
+    (https://store.tcgplayer.com/myaccount/orderhistory), either as text or,
+    for anything longer than a page, as text_path to a file holding it.
+    Several pages pasted one after another are fine; an order that appears
+    twice is read once. TCGplayer shows 10 orders per page (?PageNumber=2,
+    3, ...), so a big cart needs every page -- compare "orders_added" to the
+    "Viewing 1 - 10 of N" line on the page.
+
+    batch_name defaults to the earliest order date (e.g. "2026-09-22").
+    Importing into a batch that already exists ADDS any new orders to it and
+    leaves its baseline alone, so a late order or a missed page can be
+    added afterwards.
+
+    A new batch snapshots your own collection as its baseline: arrival is
+    measured as copies gained since then. That is why refresh_collection
+    (default True) re-pulls the collection from Moxfield first -- a stale
+    snapshot makes cards logged before the order look like arrivals. Record
+    orders BEFORE logging any of them. If some have already been logged,
+    pass baseline_collection naming a stored collection saved from before
+    they arrived, and it is used as the baseline instead.
+
+    Never logs in to TCGplayer and never contacts it.
+    """
+    if text_path:
+        text = Path(text_path).expanduser().read_text(encoding="utf-8")
+    if not (text or "").strip():
+        raise ValueError("Pass the order-history page text as text or text_path.")
+
+    parsed = order_store.parse_order_history(text)
+    if not parsed["orders"]:
+        return {
+            "error": "No orders found in that text. It should be the order-history page, "
+                     "including the ORDER DATE / ORDER NUMBER headings.",
+            "warnings": parsed["warnings"],
+        }
+
+    batch_name = (batch_name or "").strip() or min(o["date"] for o in parsed["orders"])
+    try:
+        batch = order_store.load_batch(batch_name)
+        created = False
+    except FileNotFoundError:
+        batch, created = None, True
+
+    refresh = None
+    if created:
+        if baseline_collection:
+            source_name = baseline_collection
+            if not _collection_path(source_name).exists():
+                raise ValueError(f"No stored collection named '{source_name}' to use as the baseline.")
+        else:
+            source_name = DEFAULT_COLLECTION
+            if refresh_collection:
+                refresh = _refresh_own_collection()
+        batch = order_store.new_batch(batch_name, [], _load_collection(source_name))
+        batch["baseline_from"] = source_name
+
+    known = {o["number"] for o in batch["orders"]}
+    added = [o for o in parsed["orders"] if o["number"] not in known]
+    batch["orders"].extend(added)
+    order_store.save_batch(batch)
+
+    result = {
+        "batch": batch["batch"],
+        "created": created,
+        "orders_added": len(added),
+        "orders_already_recorded": len(parsed["orders"]) - len(added),
+        "orders_in_batch": len(batch["orders"]),
+        "cards_added": sum(i["qty"] for o in added for i in o["items"]),
+        "added_with_tracking": sum(1 for o in added if o["tracking"]),
+        "added_total_usd": round(sum(o["total"] or 0 for o in added), 2),
+        "warnings": parsed["warnings"],
+    }
+    if created:
+        result["baseline_from"] = batch["baseline_from"]
+        result["baseline_collection_updated_at"] = _collection_updated_at(batch["baseline_from"])
+        if refresh is not None:
+            result["collection_refresh"] = refresh
+    return result
+
+
+@mcp.tool()
+def order_status(batch_name: Optional[str] = None, refresh_collection: bool = True) -> dict:
+    """
+    Which recorded orders have arrived. Checks one batch, or every batch
+    when batch_name is omitted.
+
+    Pulls your own collection from Moxfield first (refresh_collection), then
+    matches every copy gained since the batch's baseline to an ordered card.
+    Each order comes back "arrived", "partial" or "outstanding"; outstanding
+    and partial ones list the cards still missing, with the seller and
+    tracking number to chase. "newly_arrived" names the orders that arrived
+    since the previous check, which is usually the headline.
+
+    Two lists need a human look rather than an action:
+      - "unmatched_gains": cards gained since the baseline that are in no
+        order -- a friend's cards, a local buy, or a typo while logging.
+      - "fewer_than_baseline": cards the collection now holds fewer of --
+        almost always a row deleted by accident while logging.
+    "shared_cards" names cards in more than one order; when only some
+    copies have arrived, which package they came in is a guess.
+
+    Batches are checked independently against their own baselines. With two
+    open batches that ordered the same card, one arriving copy counts
+    toward both.
+    """
+    refresh = _refresh_own_collection() if refresh_collection else {"refreshed": False, "reason": "not requested"}
+    entries = _load_collection(DEFAULT_COLLECTION)
+    current = order_store.collection_counts(entries)
+    display = {order_store.order_card_key(e["name"]): e["name"] for e in entries}
+
+    batches = [order_store.load_batch(batch_name)] if batch_name else order_store.list_batches()
+    if not batches:
+        return {"error": "No orders recorded yet. Use order_import_tcgplayer first."}
+
+    reports = []
+    for batch in batches:
+        status = order_store.batch_status(batch, current)
+        previous = batch.get("last_states") or {}
+        newly = [
+            o for o in status["orders"]
+            if o["state"] == order_store.ARRIVED and previous.get(o["number"]) != order_store.ARRIVED
+        ]
+        counts = {s: sum(o["state"] == s for o in status["orders"])
+                  for s in (order_store.ARRIVED, order_store.PARTIAL, order_store.OUTSTANDING)}
+        ordered = sum(r["qty"] for o in status["orders"] for r in o["received"] + o["missing"])
+        received = sum(r["qty"] for o in status["orders"] for r in o["received"])
+        reports.append({
+            "batch": batch["batch"],
+            "previous_check": batch.get("last_checked_at"),
+            "orders": len(status["orders"]),
+            **counts,
+            "cards_received": received,
+            "cards_ordered": ordered,
+            "newly_arrived": [{"seller": o["seller"], "number": o["number"]} for o in newly],
+            "arrived_orders": [
+                {"seller": o["seller"], "number": o["number"], "total": o["total"]}
+                for o in status["orders"] if o["state"] == order_store.ARRIVED
+            ],
+            "waiting": sorted(
+                (o for o in status["orders"] if o["state"] != order_store.ARRIVED),
+                key=lambda o: -(o["total"] or 0),
+            ),
+            "unmatched_gains": [
+                {"name": display.get(g["key"], g["key"]), "qty": g["qty"]} for g in status["unmatched_gains"]
+            ],
+            "fewer_than_baseline": [
+                {"name": display.get(g["key"], g["key"]), "qty": g["qty"]} for g in status["fewer_than_baseline"]
+            ],
+            "shared_cards": status["shared_cards"],
+        })
+        batch["last_checked_at"] = order_store.now_iso()
+        batch["last_states"] = {o["number"]: o["state"] for o in status["orders"]}
+        order_store.save_batch(batch)
+
+    return {
+        "collection_refresh": refresh,
+        "collection_updated_at": _collection_updated_at(DEFAULT_COLLECTION),
+        "batches": reports,
+    }
+
+
+@mcp.tool()
+def order_list() -> list:
+    """Lists recorded order batches with order/card counts and, from the last order_status check, how many had arrived."""
+    out = []
+    for batch in order_store.list_batches():
+        states = list((batch.get("last_states") or {}).values())
+        out.append({
+            "batch": batch["batch"],
+            "created_at": batch.get("created_at"),
+            "orders": len(batch["orders"]),
+            "cards": sum(i["qty"] for o in batch["orders"] for i in o["items"]),
+            "total_usd": round(sum(o.get("total") or 0 for o in batch["orders"]), 2),
+            "last_checked_at": batch.get("last_checked_at"),
+            "arrived_at_last_check": states.count(order_store.ARRIVED) if states else None,
+        })
+    return out
+
+
+@mcp.tool()
+def order_delete(batch_name: str) -> dict:
+    """
+    Deletes a recorded order batch, once everything in it has arrived or it
+    no longer matters. Its baseline goes with it and can't be rebuilt, so
+    only do this when the person asks.
+    """
+    if order_store.delete_batch(batch_name):
+        return {"deleted": batch_name}
+    return {"error": f"No order batch named '{batch_name}'."}
 
 
 # ---------------------------------------------------------------------

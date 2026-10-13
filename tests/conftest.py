@@ -212,7 +212,9 @@ def clean_store():
     """
     assert str(storage.DECKS_DIR).startswith(str(ISOLATED_HOME)), storage.DECKS_DIR
     assert str(storage.COLLECTIONS_DIR).startswith(str(ISOLATED_HOME)), storage.COLLECTIONS_DIR
-    for directory in (storage.DECKS_DIR, storage.COLLECTIONS_DIR):
+    orders_dir = storage.DATA_DIR / "orders"
+    assert str(orders_dir).startswith(str(ISOLATED_HOME)), orders_dir
+    for directory in (storage.DECKS_DIR, storage.COLLECTIONS_DIR, orders_dir):
         directory.mkdir(parents=True, exist_ok=True)
         for path in directory.glob("*.json"):
             path.unlink()
