@@ -13,9 +13,8 @@ own persistence; this module owns talking to Moxfield and reading its shapes.
 
 import requests
 
-from .scryfall_common import REQUEST_HEADERS
 from .decklist_text import _normalize_commander
-
+from .scryfall_common import REQUEST_HEADERS
 
 MOXFIELD_API_BASE = "https://api2.moxfield.com"
 MOXFIELD_DECK_TIMEOUT = 15
@@ -28,7 +27,8 @@ def _moxfield_id_from(url_or_id: str) -> str:
     )
 
 
-def _fetch_moxfield_deck(deck_id: str, session=None, timeout: float = MOXFIELD_DECK_TIMEOUT) -> dict:
+def _fetch_moxfield_deck(deck_id: str, session: requests.Session | None = None,
+                         timeout: float = MOXFIELD_DECK_TIMEOUT) -> dict:
     """One GET of one deck. Raises for any non-2xx, and never retries: the
     API is unofficial, and a retry loop against someone else's service is how
     a personal tool turns into a problem for them."""
@@ -49,7 +49,7 @@ def _moxfield_deck_result(data: dict, deck_id: str = "") -> dict:
     hand around. Pure: it reads the payload and writes nothing.
     """
 
-    def to_list(board, tags=None):
+    def to_list(board: dict | None, tags: list[str] | None = None) -> list[dict]:
         out = []
         for entry in (board or {}).values():
             card = entry.get("card", {})
@@ -62,7 +62,7 @@ def _moxfield_deck_result(data: dict, deck_id: str = "") -> dict:
             out.append(item)
         return out
 
-    def key(card):
+    def key(card: dict) -> str:
         return str(card.get("name") or "").strip().casefold()
 
     # The export (_commander_names) falls back to the mainboard entry tagged

@@ -5,26 +5,26 @@ there on every subsequent request. Oracle text/images never change once
 cached; prices only update via an explicit refresh (see refresh_cards).
 """
 
-import re
 import json
+import re
 import sqlite3
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from deckforge_shared.scryfall_common import SCRYFALL_BASE, REQUEST_HEADERS, _simplify_card
+from deckforge_shared.scryfall_common import REQUEST_HEADERS, SCRYFALL_BASE, _simplify_card
 
-from .db import get_conn, IMAGES_DIR, SYMBOLS_DIR
+from .db import IMAGES_DIR, SYMBOLS_DIR, get_conn
 
 SAFE_RE = re.compile(r"[^a-zA-Z0-9_\-]+")
 HTTP_TIMEOUT = 15
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _name_key(name: str) -> str:
@@ -45,7 +45,7 @@ def _row_to_card_out(row: sqlite3.Row) -> dict:
     return d
 
 
-def _download_image(name_key: str, url: str) -> str | None:
+def _download_image(name_key: str, url: str | None) -> str | None:
     if not url:
         return None
     filename = _image_filename(name_key)

@@ -27,7 +27,7 @@ A batch lives in ~/.deckforge/orders/<batch>.json:
 import json
 import re
 import unicodedata
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from deckforge_shared.decklist_text import _primary_face
@@ -40,7 +40,7 @@ PARTIAL = "partial"
 OUTSTANDING = "outstanding"
 
 
-def order_card_key(name) -> str:
+def order_card_key(name: object) -> str:
     """
     The key an ordered card is matched to a collection row by.
 
@@ -108,7 +108,7 @@ def collection_counts(entries: list) -> dict:
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 # ---------------------------------------------------------------------
@@ -133,7 +133,7 @@ def _normalize_page_text(text: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def _money(value):
+def _money(value: str | None) -> float | None:
     return float(value.replace(",", "")) if value else None
 
 

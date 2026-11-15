@@ -18,43 +18,56 @@ import csv
 import io
 import json
 import subprocess
-import urllib.parse
 import sys
 import time
+import urllib.parse
+from collections.abc import Callable
 from pathlib import Path
-from typing import Optional, Union
+from typing import Any
 
 import requests
 from mcp.server.fastmcp import FastMCP
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from deckforge_shared.storage import (
-    DATA_DIR,
-    DECKS_DIR,
-    COLLECTIONS_DIR,
-    DEFAULT_COLLECTION,
-    _deck_path,
-    _load_deck_raw,
-    _save_deck_raw,
-    _collection_path,
-    _collection_key,
-    _load_collection,
-    _save_collection,
-    carry_forward_on_import,
-    deck_links,
-    set_deck_moxfield_id,
-    forget_deck_link,
-    rename_deck,
-    collection_links,
-    collection_source,
-    set_collection_source,
-    forget_collection_link,
-)
 from deckforge_shared import orders as order_store
 from deckforge_shared import tokens as token_tools
-from deckforge_shared.scryfall_common import SCRYFALL_BASE, REQUEST_HEADERS, _simplify_card
-from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text, _primary_face, _normalize_commander
+from deckforge_shared.decklist_text import (
+    _normalize_commander,
+    _primary_face,
+    deck_to_arena_text,
+    parse_decklist_text,
+)
+from deckforge_shared.moxfield import (
+    MOXFIELD_API_BASE,
+    _deck_from_moxfield_result,
+    _fetch_moxfield_deck,
+    _moxfield_deck_result,
+    _moxfield_id_from,
+)
+from deckforge_shared.scryfall_common import REQUEST_HEADERS, SCRYFALL_BASE, _simplify_card
+from deckforge_shared.storage import (
+    COLLECTIONS_DIR,
+    DATA_DIR,
+    DECKS_DIR,
+    DEFAULT_COLLECTION,
+    _collection_key,
+    _collection_path,
+    _deck_path,
+    _load_collection,
+    _load_deck_raw,
+    _save_collection,
+    _save_deck_raw,
+    carry_forward_on_import,
+    collection_links,
+    collection_source,
+    deck_links,
+    forget_collection_link,
+    forget_deck_link,
+    rename_deck,
+    set_collection_source,
+    set_deck_moxfield_id,
+)
 
 mcp = FastMCP("deckforge")
 
@@ -130,16 +143,10 @@ def _carry_forward_onto_import(save_as: str, deck: dict) -> dict:
 # ---------------------------------------------------------------------
 # Moxfield
 # ---------------------------------------------------------------------
-from deckforge_shared.moxfield import (
-    MOXFIELD_API_BASE,
-    MOXFIELD_DECK_TIMEOUT,
-    _moxfield_id_from,
-    _fetch_moxfield_deck,
-    _moxfield_deck_result,
-    _deck_from_moxfield_result,
-)
+
+
 @mcp.tool()
-def moxfield_fetch_deck(url_or_id: str, save_as: Optional[str] = None) -> dict:
+def moxfield_fetch_deck(url_or_id: str, save_as: str | None = None) -> dict:
     """
     Fetches a public deck directly from Moxfield's API by URL or deck ID.
 
@@ -377,7 +384,7 @@ MOXFIELD_SYNC_LIST_PAGE_SIZE = 100
 MOXFIELD_SYNC_LIST_MAX_PAGES = 5   # 500 decks; a stop, not an expectation
 
 
-def _deck_name_key(name) -> str:
+def _deck_name_key(name: object) -> str:
     """The key two deck names are compared by: case-folded, with leading,
     trailing and repeated whitespace collapsed. Used only for the one-time
     backfill of an id onto a deck imported before ids were recorded."""
@@ -400,7 +407,7 @@ def _http_error_text(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-def _moxfield_list_user_decks(user: str, session, pace) -> dict:
+def _moxfield_list_user_decks(user: str, session: requests.Session, pace: Callable[[], None]) -> dict:
     """
     One page (or a few) of a user's public decks: [{"moxfield_id", "name"}].
 
@@ -496,7 +503,7 @@ def _same_deck(a: dict, b: dict) -> bool:
     imported. Each card is compared as (name, qty, tags), so a change in
     count or tagging still counts.
     """
-    def normalized(deck):
+    def normalized(deck: dict) -> dict:
         out = dict(deck)
         for board in ("main", "side"):
             out[board] = sorted(
@@ -508,7 +515,8 @@ def _same_deck(a: dict, b: dict) -> bool:
     return normalized(a) == normalized(b)
 
 
-def _sync_one_deck(cand, local, session, pace, dry_run):
+def _sync_one_deck(cand: dict, local: dict | None, session: requests.Session,
+                   pace: Callable[[], None], dry_run: bool) -> dict:
     """
     Fetches one Moxfield deck and writes it over the local deck it belongs to
     (or saves it as a new one). Returns the report entry for it.
@@ -616,7 +624,8 @@ def _sync_one_deck(cand, local, session, pace, dry_run):
     return entry
 
 
-def _sync_decks(user, session, pace, dry_run, extra_deck_ids):
+def _sync_decks(user: str, session: requests.Session, pace: Callable[[], None], dry_run: bool,
+                extra_deck_ids: list[str] | None) -> dict:
     decks, errors = _local_deck_index()
     by_id = {d["moxfield_id"]: d for d in decks if d["moxfield_id"]}
     by_name = {}
@@ -638,7 +647,7 @@ def _sync_decks(user, session, pace, dry_run, extra_deck_ids):
     # anything the caller asked for by hand.
     candidates, seen_ids = [], set()
 
-    def add_candidate(mox_id, name=None, source="listing"):
+    def add_candidate(mox_id: object, name: str | None = None, source: str = "listing") -> None:
         mox_id = str(mox_id or "").strip()
         if not mox_id or mox_id in seen_ids:
             return
@@ -730,7 +739,7 @@ def _sync_decks(user, session, pace, dry_run, extra_deck_ids):
     }
 
 
-def _moxfield_collection_probe(collection_id, session):
+def _moxfield_collection_probe(collection_id: str, session: requests.Session) -> Any:
     """Page 1 of a collection: enough to prove it is reachable and to read
     Moxfield's own totals, without walking (and without writing) anything.
     That is all a dry run needs, and it costs one request instead of ~63."""
@@ -752,7 +761,8 @@ def _moxfield_collection_probe(collection_id, session):
 MOXFIELD_USER_URL = f"{MOXFIELD_API_BASE}/v1/users"
 
 
-def _moxfield_own_collection_id(user: str, session=None, timeout: float = 15):
+def _moxfield_own_collection_id(user: str, session: requests.Session | None = None,
+                                timeout: float = 15) -> tuple[str | None, str | None]:
     """
     The user's own collection id, read off their public profile.
 
@@ -797,7 +807,8 @@ def _moxfield_own_collection_id(user: str, session=None, timeout: float = 15):
     return collection_id, None
 
 
-def _sync_collections(session, pace, dry_run, collection_sources, user=None):
+def _sync_collections(session: requests.Session, pace: Callable[[], None], dry_run: bool,
+                      collection_sources: dict | None, user: str | None = None) -> dict:
     overrides = {}
     for name, source in (collection_sources or {}).items():
         if str(source or "").strip():
@@ -807,7 +818,7 @@ def _sync_collections(session, pace, dry_run, collection_sources, user=None):
     stored = {path.stem: path for path in sorted(COLLECTIONS_DIR.glob("*.json"))}
 
     targets = []
-    for stem, path in stored.items():
+    for stem in stored:
         override = overrides.get(stem)
         link = links.get(stem) or {}
         source = (override or {}).get("source") or link.get("source")
@@ -885,8 +896,8 @@ def moxfield_sync(
     dry_run: bool = False,
     include_decks: bool = True,
     include_collections: bool = True,
-    extra_deck_ids: Optional[list] = None,
-    collection_sources: Optional[dict] = None,
+    extra_deck_ids: list | None = None,
+    collection_sources: dict | None = None,
     request_delay: float = MOXFIELD_SYNC_DELAY,
 ) -> dict:
     """
@@ -955,7 +966,7 @@ def moxfield_sync(
     session = requests.Session()
     counter = {"requests": 0}
 
-    def pace():
+    def pace() -> None:
         """Spaces requests out. Moxfield's API is unofficial and this is
         someone else's service: the pause comes before every request after
         the first, whatever the outcome of the last one."""
@@ -1058,10 +1069,10 @@ def deck_get(name: str) -> dict:
 def deck_save(
     name: str,
     mainboard: list,
-    sideboard: Optional[list] = None,
-    theme: Optional[str] = None,
-    commander: Optional[Union[str, list]] = None,
-    assembled: Optional[bool] = None,
+    sideboard: list | None = None,
+    theme: str | None = None,
+    commander: str | list | None = None,
+    assembled: bool | None = None,
 ) -> dict:
     """
     Creates or overwrites a deck. mainboard/sideboard are lists of
@@ -1157,9 +1168,9 @@ def deck_export_arena(name: str, fmt: str = "moxfield") -> str:
 # ---------------------------------------------------------------------
 @mcp.tool()
 def collection_import_csv(
-    csv_text: Optional[str] = None,
+    csv_text: str | None = None,
     collection_name: str = DEFAULT_COLLECTION,
-    csv_path: Optional[str] = None,
+    csv_path: str | None = None,
 ) -> dict:
     """
     Imports a Moxfield collection CSV export (columns include Count, Name, Edition,
@@ -1203,6 +1214,7 @@ def collection_import_csv(
         csv_text = path.read_text(encoding="utf-8-sig")
     else:
         # Inline text can carry a BOM too (e.g. copied out of a BOM'd file).
+        assert csv_text is not None, "checked above"
         csv_text = csv_text.lstrip("\ufeff")
 
     reader = csv.DictReader(io.StringIO(csv_text))
@@ -1262,7 +1274,8 @@ def collection_get(collection_name: str = DEFAULT_COLLECTION) -> list:
 
 @mcp.tool()
 def collection_list() -> list:
-    """Lists all stored collection names (e.g. your own plus any friends' collections you've imported) with unique-card and total-copy counts."""
+    """Lists all stored collection names (e.g. your own plus any friends' collections you've
+    imported) with unique-card and total-copy counts."""
     out = []
     for path in sorted(COLLECTIONS_DIR.glob("*.json")):
         entries = json.loads(path.read_text())
@@ -1347,7 +1360,7 @@ def _assembled_commitments(exclude_deck_name: str) -> dict:
     return out
 
 
-def _apply_commitments(needed: dict, have: dict, commitments: dict):
+def _apply_commitments(needed: dict, have: dict, commitments: dict) -> tuple[dict, list[dict]]:
     """
     Returns (available, committed_elsewhere): how many copies of each needed
     card are actually free to use, and a report of the ones that aren't.
@@ -1363,7 +1376,7 @@ def _apply_commitments(needed: dict, have: dict, commitments: dict):
         commitment = commitments.get(key)
         committed = min(owned, commitment["qty"]) if commitment else 0
         available[key] = owned - committed
-        if committed > 0:
+        if commitment and committed > 0:
             report.append({
                 "name": info["name"],
                 "owned": owned,
@@ -1529,7 +1542,7 @@ def _tcgplayer_share_url(rows: list, priced: dict) -> tuple:
     return url, sorted(missing)
 
 
-def _write_friend_csv(rows: list, deck_name: str, friend_collection: str, out_dir: Optional[str] = None) -> Optional[str]:
+def _write_friend_csv(rows: list, deck_name: str, friend_collection: str, out_dir: str | None = None) -> str | None:
     """
     Writes the from_friend list to a CSV the person can hand to their friend,
     and returns the path. A friend needs a file they can read, sort and tick
@@ -1562,14 +1575,14 @@ def _write_friend_csv(rows: list, deck_name: str, friend_collection: str, out_di
 def purchase_plan(
     deck_name: str,
     my_collection: str = DEFAULT_COLLECTION,
-    friend_collection: Optional[str] = None,
+    friend_collection: str | None = None,
     include_prices: bool = True,
     account_for_assembled: bool = True,
     account_for_orders: bool = True,
     include_sideboard: bool = False,
     write_friend_csv: bool = True,
     copy_tcgplayer_to_clipboard: bool = True,
-    out_dir: Optional[str] = None,
+    out_dir: str | None = None,
 ) -> dict:
     """
     Full purchasing workflow for a deck in one call. Compares the deck against
@@ -1673,7 +1686,7 @@ def purchase_plan(
         # too, so the person can see what they are asking for.
         priced.update(_scryfall_collection([m["name"] for m in to_buy + from_friend]))
 
-        def _apply_price(rows):
+        def _apply_price(rows: list[dict]) -> float:
             subtotal = 0.0
             for m in rows:
                 card = priced.get(m["name"].lower())
@@ -1834,7 +1847,7 @@ def _cheapest_paper_printings(oracle_ids: list) -> tuple:
     return best, rate_limited
 
 
-def _write_token_csv(rows: list, out_dir: Optional[str]) -> str:
+def _write_token_csv(rows: list, out_dir: str | None) -> str:
     target = Path(out_dir).expanduser() if out_dir else Path.home() / "Downloads"
     target.mkdir(parents=True, exist_ok=True)
     path = target / f"token_box_{time.strftime('%Y%m%d')}.csv"
@@ -1857,11 +1870,11 @@ def _write_token_csv(rows: list, out_dir: Optional[str]) -> str:
 
 @mcp.tool()
 def deck_tokens(
-    deck_names: Optional[list] = None,
+    deck_names: list | None = None,
     collection_name: str = DEFAULT_COLLECTION,
     include_sideboard: bool = False,
     write_csv: bool = True,
-    out_dir: Optional[str] = None,
+    out_dir: str | None = None,
 ) -> dict:
     """
     Every distinct token and emblem your decks can make, one row each, and
@@ -1995,7 +2008,8 @@ def deck_tokens(
             status = "check"
         else:
             status = "missing"
-        section = {"emblem": "Emblem", "helper": "Helper"}.get(info["kind"]) or token_tools.color_section(info["colors"])
+        section = ({"emblem": "Emblem", "helper": "Helper"}.get(info["kind"])
+                   or token_tools.color_section(info["colors"]))
         rows.append({
             **info,
             "section": section,
@@ -2022,7 +2036,7 @@ def deck_tokens(
         share_url = TCGPLAYER_MASS_ENTRY_URL + "&c=" + urllib.parse.quote(
             "||".join(f"1-{r['tcgplayer_id']}" for r in with_id), safe="")
 
-    def _count(**match):
+    def _count(**match) -> int:
         return sum(all(r[k] == v for k, v in match.items()) for r in rows)
 
     result = {
@@ -2093,7 +2107,7 @@ def _refresh_own_collection() -> dict:
     return out
 
 
-def _collection_updated_at(collection_name: str) -> Optional[str]:
+def _collection_updated_at(collection_name: str) -> str | None:
     path = _collection_path(collection_name)
     if not path.exists():
         return None
@@ -2102,11 +2116,11 @@ def _collection_updated_at(collection_name: str) -> Optional[str]:
 
 @mcp.tool()
 def order_import_tcgplayer(
-    text: Optional[str] = None,
-    text_path: Optional[str] = None,
-    batch_name: Optional[str] = None,
+    text: str | None = None,
+    text_path: str | None = None,
+    batch_name: str | None = None,
     refresh_collection: bool = True,
-    baseline_collection: Optional[str] = None,
+    baseline_collection: str | None = None,
 ) -> dict:
     """
     Records TCGplayer orders so their arrival can be tracked with
@@ -2137,7 +2151,7 @@ def order_import_tcgplayer(
     """
     if text_path:
         text = Path(text_path).expanduser().read_text(encoding="utf-8")
-    if not (text or "").strip():
+    if not text or not text.strip():
         raise ValueError("Pass the order-history page text as text or text_path.")
 
     parsed = order_store.parse_order_history(text)
@@ -2151,12 +2165,12 @@ def order_import_tcgplayer(
     batch_name = (batch_name or "").strip() or min(o["date"] for o in parsed["orders"])
     try:
         batch = order_store.load_batch(batch_name)
-        created = False
     except FileNotFoundError:
-        batch, created = None, True
+        batch = None
+    created = batch is None
 
     refresh = None
-    if created:
+    if batch is None:
         if baseline_collection:
             source_name = baseline_collection
             if not _collection_path(source_name).exists():
@@ -2193,7 +2207,7 @@ def order_import_tcgplayer(
 
 
 @mcp.tool()
-def order_status(batch_name: Optional[str] = None, refresh_collection: bool = True) -> dict:
+def order_status(batch_name: str | None = None, refresh_collection: bool = True) -> dict:
     """
     Which recorded orders have arrived. Checks one batch, or every batch
     when batch_name is omitted.
@@ -2275,7 +2289,8 @@ def order_status(batch_name: Optional[str] = None, refresh_collection: bool = Tr
 
 @mcp.tool()
 def order_list() -> list:
-    """Lists recorded order batches with order/card counts and, from the last order_status check, how many had arrived."""
+    """Lists recorded order batches with order/card counts and, from the last order_status
+    check, how many had arrived."""
     out = []
     for batch in order_store.list_batches():
         states = list((batch.get("last_states") or {}).values())

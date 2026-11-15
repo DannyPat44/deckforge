@@ -16,6 +16,7 @@ Spirits apart.
 """
 
 import re
+from typing import Any
 
 # Tokens that stand in for "a copy of something" rather than being a fixed
 # object. Worth having, but no single card fills every use.
@@ -31,7 +32,7 @@ def _faces(card: dict) -> list:
     return card.get("card_faces") or [card]
 
 
-def _field(card: dict, name: str):
+def _field(card: dict, name: str) -> Any:
     """A top-level field, or the front face's for a double-faced token."""
     value = card.get(name)
     if value is None and card.get("card_faces"):

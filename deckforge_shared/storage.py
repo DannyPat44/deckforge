@@ -38,7 +38,7 @@ def _save_deck_raw(name: str, deck: dict) -> None:
     _deck_path(name).write_text(json.dumps(deck, indent=2))
 
 
-def _card_key(name) -> str:
+def _card_key(name: object) -> str:
     """
     The key a card is matched by when one list of cards is lined up against
     another: front face only (for split/MDFC cards), lowercased. The same
@@ -230,7 +230,7 @@ def deck_links() -> dict:
     return _load_links()["decks"]
 
 
-def deck_moxfield_id(name: str):
+def deck_moxfield_id(name: str) -> str | None:
     """The Moxfield publicId recorded for a saved deck, or None."""
     entry = _load_links()["decks"].get(_deck_key(name)) or {}
     value = entry.get("moxfield_id")
@@ -265,7 +265,7 @@ def collection_links() -> dict:
     return _load_links()["collections"]
 
 
-def collection_source(collection_name: str):
+def collection_source(collection_name: str) -> dict | None:
     """Where a stored collection was fetched from, or None if it was
     imported from a CSV (or stored before sources were recorded) and so
     cannot be re-pulled without being told the link."""
@@ -273,7 +273,7 @@ def collection_source(collection_name: str):
     return dict(entry) if entry else None
 
 
-def set_collection_source(collection_name: str, source: str, moxfield_id: str = None) -> None:
+def set_collection_source(collection_name: str, source: str, moxfield_id: str | None = None) -> None:
     links = _load_links()
     entry = {"source": str(source), "collection_name": collection_name}
     if moxfield_id:
