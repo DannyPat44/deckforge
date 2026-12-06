@@ -1,49 +1,49 @@
-from typing import Optional
+
 from pydantic import BaseModel
 
 
 class CardOut(BaseModel):
     name_key: str
-    scryfall_id: Optional[str] = None
+    scryfall_id: str | None = None
     name: str
-    mana_cost: Optional[str] = None
-    cmc: Optional[float] = None
-    type_line: Optional[str] = None
-    oracle_text: Optional[str] = None
-    colors: Optional[list[str]] = None
-    color_identity: Optional[list[str]] = None
-    power: Optional[str] = None
-    toughness: Optional[str] = None
-    rarity: Optional[str] = None
-    set: Optional[str] = None
-    set_name: Optional[str] = None
-    collector_number: Optional[str] = None
-    price_usd: Optional[str] = None
-    price_usd_foil: Optional[str] = None
-    local_image_path: Optional[str] = None
-    scryfall_uri: Optional[str] = None
+    mana_cost: str | None = None
+    cmc: float | None = None
+    type_line: str | None = None
+    oracle_text: str | None = None
+    colors: list[str] | None = None
+    color_identity: list[str] | None = None
+    power: str | None = None
+    toughness: str | None = None
+    rarity: str | None = None
+    set: str | None = None
+    set_name: str | None = None
+    collector_number: str | None = None
+    price_usd: str | None = None
+    price_usd_foil: str | None = None
+    local_image_path: str | None = None
+    scryfall_uri: str | None = None
     fetched_at: str
     price_updated_at: str
-    image_url: Optional[str] = None
+    image_url: str | None = None
 
 
 class DeckCardIn(BaseModel):
     name: str
     qty: int
-    tags: Optional[list[str]] = None
+    tags: list[str] | None = None
 
 
 class DeckLineOut(BaseModel):
     name: str
     qty: int
-    tags: Optional[list[str]] = None
-    card: Optional[CardOut] = None
+    tags: list[str] | None = None
+    card: CardOut | None = None
 
 
 class DeckOut(BaseModel):
     name: str
     theme: str = ""
-    commander: Optional[str] = None
+    commander: str | None = None
     assembled: bool = False
     main: list[DeckLineOut] = []
     side: list[DeckLineOut] = []
@@ -59,18 +59,18 @@ class DeckSummary(BaseModel):
 
 class DeckCreateIn(BaseModel):
     name: str
-    theme: Optional[str] = ""
+    theme: str | None = ""
 
 
 class DeckSaveIn(BaseModel):
     main: list[DeckCardIn] = []
     side: list[DeckCardIn] = []
     theme: str = ""
-    commander: Optional[str] = None
+    commander: str | None = None
     # None means "leave the deck's saved value alone", matching the MCP
     # deck_save tool: a client that doesn't know about this field (the deck
     # editor's autosave, say) must not unbuild a deck by omitting it.
-    assembled: Optional[bool] = None
+    assembled: bool | None = None
 
 
 class RefreshCardsIn(BaseModel):
@@ -97,7 +97,7 @@ class DeckMoxfieldImportReplaceIn(BaseModel):
 
 class ClaudeCommandIn(BaseModel):
     prompt: str
-    session_id: Optional[str] = None
+    session_id: str | None = None
 
 
 class ClaudeCommandStartOut(BaseModel):
@@ -106,10 +106,10 @@ class ClaudeCommandStartOut(BaseModel):
 
 class ClaudeCommandStatusOut(BaseModel):
     status: str  # "running" | "done" | "cancelled"
-    elapsed_seconds: Optional[float] = None
-    result: Optional[str] = None
+    elapsed_seconds: float | None = None
+    result: str | None = None
     cards_mentioned: list[str] = []
-    session_id: Optional[str] = None
-    cost_usd: Optional[float] = None
-    duration_ms: Optional[int] = None
+    session_id: str | None = None
+    cost_usd: float | None = None
+    duration_ms: int | None = None
     is_error: bool = False

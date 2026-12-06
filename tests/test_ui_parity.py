@@ -42,7 +42,8 @@ UI_INTENTIONALLY_OMITS = {
     "purchase_plan": "same",
     "format_tcgplayer_mass_entry": "pure formatting helper, not a user-facing action",
     # --- order tracking: MCP-only by decision (2026-09-26) ---
-    "order_import_tcgplayer": "orders arrive as TCGplayer page text read through Claude; chosen MCP-only when the feature was built",
+    "order_import_tcgplayer": ("orders arrive as TCGplayer page text read through Claude; "
+                               "chosen MCP-only when the feature was built"),
     "order_status": "same; the report (arrived / waiting / unmatched gains) is read in conversation",
     "order_list": "same",
     "order_delete": "same",

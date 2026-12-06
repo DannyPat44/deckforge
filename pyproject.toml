@@ -1,0 +1,24 @@
+# Tool settings only. Dependencies live in each component's requirements.txt
+# and venv (see README); `make check` runs everything.
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["**/venv", "deckforge_web/frontend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ERA", "T20", "ANN001", "ANN201", "ANN202", "ANN204"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN", "T20"]
+
+[tool.pyright]
+exclude = ["**/venv", "**/node_modules", "**/__pycache__", "deckforge_web/frontend"]
+typeCheckingMode = "standard"
+
+# A None in a test fails the test anyway; asserting it first is noise.
+[[tool.pyright.executionEnvironments]]
+root = "tests"
+extraPaths = [".", "deckforge_mcp", "deckforge_web/backend"]
+reportOptionalMemberAccess = false
+reportOptionalSubscript = false
+reportOptionalIterable = false

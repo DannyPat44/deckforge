@@ -8,8 +8,8 @@ what a decklist paste or export looks like.
 import re
 
 # Matches lines like:
-#   "1 Nelly Borca, Impulsive Accuser (MKC) 4 *F*"
-#   "4 Lightning Bolt (M11) 146"
+#   e.g. "1 Nelly Borca, Impulsive Accuser (MKC) 4 *F*"
+#   or   "4 Lightning Bolt (M11) 146"
 #   "1 Sol Ring"
 LINE_RE = re.compile(
     r"^\s*(\d+)x?\s+(.+?)"
@@ -63,7 +63,7 @@ def parse_decklist_text(text: str) -> dict:
 EXPORT_FORMATS = ("moxfield", "arena")
 
 
-def _normalize_commander(commander):
+def _normalize_commander(commander: str | list[str] | None) -> str | list[str] | None:
     """
     Normalizes a commander argument into the value stored on the deck.
 

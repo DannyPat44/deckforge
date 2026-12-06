@@ -13,7 +13,6 @@ Scryfall is stubbed with a small world built to hold the cases that matter:
 """
 
 import pytest
-
 from conftest import FakeResponse
 
 

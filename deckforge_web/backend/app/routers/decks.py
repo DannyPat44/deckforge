@@ -5,6 +5,13 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from deckforge_shared.decklist_text import deck_to_arena_text, parse_decklist_text
+from deckforge_shared.moxfield import (
+    _deck_from_moxfield_result,
+    _fetch_moxfield_deck,
+    _moxfield_deck_result,
+    _moxfield_id_from,
+)
 from deckforge_shared.storage import (
     DECKS_DIR,
     _deck_path,
@@ -14,25 +21,18 @@ from deckforge_shared.storage import (
     forget_deck_link,
     set_deck_moxfield_id,
 )
-from deckforge_shared.decklist_text import parse_decklist_text, deck_to_arena_text
-from deckforge_shared.moxfield import (
-    _moxfield_id_from,
-    _fetch_moxfield_deck,
-    _moxfield_deck_result,
-    _deck_from_moxfield_result,
-)
 
 from .. import cache
 from ..schemas import (
-    DeckOut,
-    DeckSummary,
     DeckCreateIn,
-    DeckSaveIn,
-    DeckLineOut,
     DeckImportCreateIn,
     DeckImportReplaceIn,
+    DeckLineOut,
     DeckMoxfieldImportCreateIn,
     DeckMoxfieldImportReplaceIn,
+    DeckOut,
+    DeckSaveIn,
+    DeckSummary,
 )
 
 router = APIRouter()
@@ -68,7 +68,7 @@ def _to_lines(entries: list, cards_by_key: dict) -> list[DeckLineOut]:
 
 
 @router.get("/decks", response_model=list[DeckSummary])
-def list_decks():
+def list_decks() -> list[DeckSummary]:
     out = []
     for path in sorted(DECKS_DIR.glob("*.json")):
         d = _load_deck_raw(path.stem)
@@ -85,7 +85,7 @@ def list_decks():
 
 
 @router.post("/decks", response_model=DeckOut, status_code=201)
-def create_deck(payload: DeckCreateIn):
+def create_deck(payload: DeckCreateIn) -> DeckOut:
     if _deck_path(payload.name).exists():
         raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
     deck = {"name": payload.name, "main": [], "side": [], "theme": payload.theme or ""}
@@ -94,11 +94,11 @@ def create_deck(payload: DeckCreateIn):
 
 
 @router.get("/decks/{name}", response_model=DeckOut)
-def get_deck(name: str):
+def get_deck(name: str) -> DeckOut:
     try:
         deck = _load_deck_raw(name)
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
     cards_by_key = cache.get_cards_bulk(_card_names(deck))
     return DeckOut(
         name=deck.get("name", name),
@@ -111,7 +111,7 @@ def get_deck(name: str):
 
 
 @router.put("/decks/{name}", response_model=DeckSummary)
-def save_deck(name: str, payload: DeckSaveIn):
+def save_deck(name: str, payload: DeckSaveIn) -> DeckSummary:
     try:
         existing = _load_deck_raw(name)
     except FileNotFoundError:
@@ -135,7 +135,7 @@ def save_deck(name: str, payload: DeckSaveIn):
 
 
 @router.delete("/decks/{name}")
-def delete_deck(name: str):
+def delete_deck(name: str) -> dict:
     path = _deck_path(name)
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
@@ -149,11 +149,11 @@ def delete_deck(name: str):
 
 
 @router.post("/decks/{name}/refresh", response_model=DeckOut)
-def refresh_deck(name: str):
+def refresh_deck(name: str) -> DeckOut:
     try:
         deck = _load_deck_raw(name)
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
     cache.refresh_cards(_card_names(deck))
     cards_by_key = cache.get_cards_bulk(_card_names(deck))
     return DeckOut(
@@ -167,7 +167,7 @@ def refresh_deck(name: str):
 
 
 @router.post("/decks/import", response_model=DeckOut, status_code=201)
-def import_new_deck(payload: DeckImportCreateIn):
+def import_new_deck(payload: DeckImportCreateIn) -> DeckOut:
     """Creates a new deck from a pasted Arena/Moxfield/MTGO decklist export."""
     if _deck_path(payload.name).exists():
         raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
@@ -196,7 +196,8 @@ def _moxfield_or_http_error(url: str) -> dict:
     if "/collection" in (url or ""):
         raise HTTPException(
             status_code=400,
-            detail="That's a collection link, not a deck. Collections are imported through Claude, not the deck editor.",
+            detail="That's a collection link, not a deck. "
+                   "Collections are imported through Claude, not the deck editor.",
         )
     try:
         data = _fetch_moxfield_deck(deck_id)
@@ -205,14 +206,15 @@ def _moxfield_or_http_error(url: str) -> dict:
         if status in (401, 403, 404):
             raise HTTPException(
                 status_code=404,
-                detail=f"Moxfield returned {status} for '{deck_id}'. Public and unlisted decks work; private ones don't.",
-            )
-        raise HTTPException(status_code=502, detail=f"Couldn't reach Moxfield: {exc}")
+                detail=f"Moxfield returned {status} for '{deck_id}'. "
+                       "Public and unlisted decks work; private ones don't.",
+            ) from exc
+        raise HTTPException(status_code=502, detail=f"Couldn't reach Moxfield: {exc}") from exc
     return _moxfield_deck_result(data, deck_id)
 
 
 @router.post("/decks/import-moxfield", response_model=DeckOut, status_code=201)
-def import_new_deck_from_moxfield(payload: DeckMoxfieldImportCreateIn):
+def import_new_deck_from_moxfield(payload: DeckMoxfieldImportCreateIn) -> DeckOut:
     """Creates a new deck straight from a Moxfield deck URL or id."""
     if _deck_path(payload.name).exists():
         raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
@@ -232,12 +234,12 @@ def import_new_deck_from_moxfield(payload: DeckMoxfieldImportCreateIn):
 
 
 @router.put("/decks/{name}/import-moxfield", response_model=DeckOut)
-def import_replace_deck_from_moxfield(name: str, payload: DeckMoxfieldImportReplaceIn):
+def import_replace_deck_from_moxfield(name: str, payload: DeckMoxfieldImportReplaceIn) -> DeckOut:
     """Refreshes an existing deck from Moxfield, keeping its theme, tags and assembled flag."""
     try:
         existing = _load_deck_raw(name)
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
     result = _moxfield_or_http_error(payload.url)
     deck = _deck_from_moxfield_result(result, name)
     # The same carry-forward every other import path uses: a refresh must not
@@ -257,12 +259,12 @@ def import_replace_deck_from_moxfield(name: str, payload: DeckMoxfieldImportRepl
 
 
 @router.put("/decks/{name}/import", response_model=DeckOut)
-def import_replace_deck(name: str, payload: DeckImportReplaceIn):
+def import_replace_deck(name: str, payload: DeckImportReplaceIn) -> DeckOut:
     """Replaces an existing deck's main/side from a pasted decklist export, keeping its theme."""
     try:
         existing = _load_deck_raw(name)
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
     parsed = parse_decklist_text(payload.text)
     deck = {
         "name": name,
@@ -289,11 +291,11 @@ def import_replace_deck(name: str, payload: DeckImportReplaceIn):
 
 
 @router.get("/decks/{name}/export")
-def export_deck(name: str):
+def export_deck(name: str) -> PlainTextResponse:
     try:
         deck = _load_deck_raw(name)
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
     text = deck_to_arena_text(deck)
     safe_filename = "".join(c if c.isalnum() or c in "_-" else "_" for c in name)
     return PlainTextResponse(
