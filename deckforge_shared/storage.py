@@ -35,7 +35,21 @@ def _load_deck_raw(name: str) -> dict:
 
 def _save_deck_raw(name: str, deck: dict) -> None:
     deck.setdefault("name", name)
+    for board in ("main", "side"):
+        for card in deck.get(board) or []:
+            if "tags" in card:
+                card["tags"] = _normalize_tags(card["tags"])
     _deck_path(name).write_text(json.dumps(deck, indent=2))
+
+
+def _normalize_tags(tags: list | None) -> list[str]:
+    """Lowercase and trim each tag, dropping blanks and repeats, keeping first-seen order."""
+    out: list[str] = []
+    for tag in tags or []:
+        clean = str(tag).strip().lower()
+        if clean and clean not in out:
+            out.append(clean)
+    return out
 
 
 def _card_key(name: object) -> str:
