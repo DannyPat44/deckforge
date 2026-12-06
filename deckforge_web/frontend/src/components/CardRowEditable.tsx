@@ -39,6 +39,17 @@ export default function CardRowEditable({
     setEditingTags(false)
   }
 
+  const tags = line.tags ?? []
+
+  const startEditingTags = () => {
+    setTagInput(tags.join(', '))
+    setEditingTags(true)
+  }
+
+  const removeTag = (tag: string) => {
+    onTagsChange(tags.filter((t) => t !== tag))
+  }
+
   const price = line.card?.price_usd ? `$${line.card.price_usd}` : ''
 
   return (
@@ -76,9 +87,29 @@ export default function CardRowEditable({
           placeholder="tags, comma, separated"
         />
       ) : (
-        <button className="row-tags-chip" onClick={() => setEditingTags(true)}>
-          {line.tags && line.tags.length > 0 ? line.tags.join(', ') : '+ tag'}
-        </button>
+        <div className="row-tags">
+          {tags.map((tag) => (
+            <span className="row-tag" key={tag}>
+              {tag}
+              <button
+                className="row-tag-remove"
+                onClick={() => removeTag(tag)}
+                title={`Remove tag "${tag}"`}
+                aria-label={`Remove tag ${tag}`}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+          <button
+            className="row-tags-edit"
+            onClick={startEditingTags}
+            title="Edit tags"
+            aria-label="Edit tags"
+          >
+            {tags.length > 0 ? '+' : '+ tag'}
+          </button>
+        </div>
       )}
 
       {onSetCommander && (
@@ -96,8 +127,8 @@ export default function CardRowEditable({
         ⇄
       </button>
 
-      <button className="card-remove" onClick={onRemove} aria-label="Remove">
-        ×
+      <button className="card-remove" onClick={onRemove} title="Remove card" aria-label="Remove card">
+        🗑
       </button>
 
       {showDetail && line.card && (
