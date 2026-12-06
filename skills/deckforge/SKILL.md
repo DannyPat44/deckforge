@@ -197,14 +197,14 @@ tags for you — that's the point where your judgment matters. Workflow:
 2. Assign each card 1–3 short lowercase functional tags relative to that
    theme. Use a consistent, compact vocabulary rather than inventing a new
    tag per card — reach for: `ramp`, `removal`, `wincon`, `protection`,
-   `card-draw`, `sac-outlet`, `tutor`, `land`, `combo-piece`,
+   `card-draw`, `sac-outlet`, `tutor`, `combo-piece`,
    `synergy-payoff`, `interaction`, `recursion`. Add a new tag only when
    none of these fit.
 3. Call `deck_save` with the same mainboard/sideboard but each card's
    `tags` filled in, and set `theme` if it wasn't already set.
 
-Don't tag lands as anything other than `land` unless a land does something
-thematically relevant (e.g. a utility land that's the deck's payoff).
+Never use a `land` tag: the card's type already says it is a land. Leave lands
+untagged (`tags: []`) unless the person asks for a role tag on one.
 
 ## Purchase lists
 

@@ -30,8 +30,8 @@ MOXFIELD_DECK_API = "api2.moxfield.com/v2/decks/all/"
 
 
 def own(name):
-    """A tag unique to one card, so a mis-matched tag is impossible to miss."""
-    return "own:" + name
+    """A tag unique to one card, so a mis-matched tag is impossible to miss. Lowercase, as stored tags are."""
+    return "own:" + name.lower()
 
 
 def entries(deck):
