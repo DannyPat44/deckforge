@@ -26,6 +26,7 @@ import os
 import random
 import sys
 from pathlib import Path
+from typing import Any
 
 TREE = sys.argv[1]
 SCENARIO = sys.argv[2]
@@ -68,7 +69,8 @@ def install_stubs(payload):
 
     requests.get = fake_get
     requests.post = refuse
-    requests.sessions.Session.request = lambda self, method, url, *a, **kw: fake_get(url)
+    # Monkeypatch: every request in the probed code goes through fake_get.
+    requests.sessions.Session.request = lambda self, method, url, *a, **kw: fake_get(url)  # pyright: ignore[reportAttributeAccessIssue]
 
 
 from deckforge_shared import storage  # noqa: E402
@@ -86,7 +88,7 @@ def load_server(payload=None):
     return server
 
 
-def call(fn, *args, **kwargs):
+def call(fn, *args, **kwargs) -> Any:
     """Calls a tool, reporting a missing entry point or argument as data."""
     if fn is None:
         return {"_absent": "tool does not exist in this tree"}

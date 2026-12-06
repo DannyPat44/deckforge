@@ -19,7 +19,6 @@ call is patched, and out_dir always points at tmp_path.
 """
 
 import csv
-import json
 
 import pytest
 

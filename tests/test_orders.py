@@ -14,11 +14,10 @@ refresh_collection=False, or runs under the offline stub to prove a failed
 pull degrades rather than raises.
 """
 
-import json
 
 import pytest
-
 from conftest import FIXTURES
+
 from deckforge_shared import orders as order_store
 
 PAGE = (FIXTURES / "tcgplayer_order_history.txt").read_text()

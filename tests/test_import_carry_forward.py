@@ -42,7 +42,7 @@ def tags_of(deck, name):
     for c in entries(deck):
         if c["name"] == name:
             return c.get("tags", [])
-    return None
+    raise AssertionError(f"{name} is not in the deck")
 
 
 def own_tags(card):
@@ -95,7 +95,7 @@ def write_tagged_deck(store, name, commander, main_names, side_names, theme, ass
 
 
 # ==========================================================================
-# carry_forward_on_import, directly
+# Calling carry_forward_on_import directly
 # ==========================================================================
 def test_first_time_import_reports_all_zeroes():
     deck = {"main": [{"name": "Sol Ring", "qty": 1}], "side": [], "theme": ""}
@@ -255,7 +255,7 @@ def test_shuffled_reimport_keeps_every_card_its_own_tag(
     shuffled = entries(helpers.read_deck("Greed"))
     new_order = [c["name"] for c in shuffled]
 
-    displaced = sum(1 for a, b in zip(in_order, new_order) if a != b)
+    displaced = sum(1 for a, b in zip(in_order, new_order, strict=False) if a != b)
     assert sorted(new_order) == sorted(in_order), "the shuffle must not change the card set"
     assert displaced > 50, (
         f"only {displaced} of {len(new_order)} positions moved -- too few for this "
@@ -351,7 +351,7 @@ def test_import_decklist_carries_commander_theme_assembled_and_tags(server, stor
         ["Thassa's Oracle"], "dragons and treasure", True,
     )
 
-    result = server.import_decklist(PASTE, "Paste")
+    server.import_decklist(PASTE, "Paste")
     saved = helpers.read_deck("Paste")
 
     assert saved.get("commander") == "Smaug the Magnificent"

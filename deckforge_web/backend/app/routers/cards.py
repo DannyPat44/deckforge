@@ -9,13 +9,13 @@ router = APIRouter()
 
 
 @router.get("/cards/search")
-def search_cards(q: str, limit: int = 20):
+def search_cards(q: str, limit: int = 20) -> dict:
     cards = cache.search_cards(q, limit=limit)
     return {"query": q, "count": len(cards), "cards": cards}
 
 
 @router.get("/cards/{name}", response_model=CardOut)
-def get_card(name: str):
+def get_card(name: str) -> dict:
     card = cache.get_card_cached(name)
     if card is None:
         raise HTTPException(status_code=404, detail=f"No card found matching '{name}'.")
@@ -23,7 +23,7 @@ def get_card(name: str):
 
 
 @router.get("/cards/{name}/image")
-def get_card_image(name: str):
+def get_card_image(name: str) -> FileResponse:
     card = cache.get_card_cached(name)
     if card is None or not card.get("local_image_path"):
         raise HTTPException(status_code=404, detail=f"No image available for '{name}'.")
@@ -34,6 +34,6 @@ def get_card_image(name: str):
 
 
 @router.post("/cards/refresh")
-def refresh_cards(payload: RefreshCardsIn):
+def refresh_cards(payload: RefreshCardsIn) -> dict:
     cards = cache.refresh_cards(payload.names)
     return {"cards": cards}

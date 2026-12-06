@@ -128,7 +128,7 @@ def _run_job(job_id: str, args: list[str]) -> None:
 
 
 @router.post("/command", response_model=ClaudeCommandStartOut, status_code=202)
-def start_command(payload: ClaudeCommandIn):
+def start_command(payload: ClaudeCommandIn) -> ClaudeCommandStartOut:
     if not CLAUDE_BIN:
         raise HTTPException(
             status_code=503,
@@ -162,7 +162,7 @@ def start_command(payload: ClaudeCommandIn):
 
 
 @router.get("/command/{job_id}", response_model=ClaudeCommandStatusOut)
-def get_command_status(job_id: str):
+def get_command_status(job_id: str) -> ClaudeCommandStatusOut:
     job = JOBS.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="No such command job.")
@@ -184,7 +184,7 @@ def get_command_status(job_id: str):
 
 
 @router.delete("/command/{job_id}")
-def cancel_command(job_id: str):
+def cancel_command(job_id: str) -> dict:
     job = JOBS.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="No such command job.")

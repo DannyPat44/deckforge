@@ -157,7 +157,7 @@ def test_web_export_emits_a_commander_section(store):
         "theme": "",
     })
     response = routes.export_deck("Greed")
-    text = response.body.decode()
+    text = bytes(response.body).decode()
 
     assert text.startswith("Commander\n1 Smaug the Magnificent\n")
     assert text.count("Smaug the Magnificent") == 1
@@ -184,9 +184,8 @@ def test_list_decks_reports_counts_and_assembled(server, helpers):
 
 
 def test_create_deck_then_conflict(no_card_lookups):
-    from fastapi import HTTPException
-
     from app.schemas import DeckCreateIn
+    from fastapi import HTTPException
 
     assert routes.create_deck(DeckCreateIn(name="New", theme="t")).name == "New"
     with pytest.raises(HTTPException) as excinfo:
