@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { BoardName, Card, Deck, DeckLine } from '../types'
-import type { GroupMode, SortMode } from '../lib/cardStats'
+import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
+import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
   exportDeckAndOpenMoxfield,
   getDeck,
@@ -24,8 +25,8 @@ export default function DeckEditorView() {
   const [exporting, setExporting] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [savingAssembled, setSavingAssembled] = useState(false)
-  const [sortMode, setSortMode] = useState<SortMode>('name')
-  const [groupMode, setGroupMode] = useState<GroupMode>('type')
+  const [sortMode, setSortMode] = usePersistedChoice<SortMode>('deckforge.sortMode', SORT_MODES, 'name')
+  const [groupMode, setGroupMode] = usePersistedChoice<GroupMode>('deckforge.groupMode', GROUP_MODES, 'type')
   const [previewCard, setPreviewCard] = useState<Card | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
 

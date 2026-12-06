@@ -22,7 +22,8 @@ export function categorize(card: Card | null | undefined): Category {
   return 'Other'
 }
 
-export type SortMode = 'name' | 'cmc' | 'type' | 'price'
+export const SORT_MODES = ['name', 'cmc', 'type', 'price'] as const
+export type SortMode = (typeof SORT_MODES)[number]
 
 export function sortLines(lines: DeckLine[], mode: SortMode): DeckLine[] {
   const sorted = [...lines]
@@ -70,7 +71,8 @@ export function groupByCategory(
   return result
 }
 
-export type GroupMode = 'type' | 'tag'
+export const GROUP_MODES = ['type', 'tag'] as const
+export type GroupMode = (typeof GROUP_MODES)[number]
 
 const UNTAGGED = 'Untagged'
 
