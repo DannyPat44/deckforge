@@ -15,6 +15,7 @@ import DeckColumn from './DeckColumn'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
 import DeckStatsSidebar from './DeckStatsSidebar'
+import DeckContextPanel from './DeckContextPanel'
 
 export default function DeckEditorView() {
   const { name = '' } = useParams()
@@ -193,12 +194,6 @@ export default function DeckEditorView() {
           ← Decks
         </button>
         <h2>{deck.name}</h2>
-        <input
-          className="theme-input"
-          value={deck.theme}
-          onChange={(e) => handleThemeChange(e.target.value)}
-          placeholder="Theme / archetype"
-        />
         <label className="assembled-toggle">
           <input
             type="checkbox"
@@ -241,6 +236,8 @@ export default function DeckEditorView() {
           <option value="price">Sort: Price</option>
         </select>
       </div>
+
+      <DeckContextPanel value={deck.theme} onSave={handleThemeChange} />
 
       <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck)} />
 

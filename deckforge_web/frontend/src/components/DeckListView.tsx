@@ -4,6 +4,7 @@ import type { DeckSummary } from '../types'
 import { createDeck, deleteDeck, importNewDeck, importNewDeckFromMoxfield, listDecks } from '../api/client'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
+import { summarizeContext } from '../lib/deckContext'
 
 export default function DeckListView() {
   const [decks, setDecks] = useState<DeckSummary[]>([])
@@ -101,14 +102,14 @@ export default function DeckListView() {
         {decks.length === 0 && <p className="empty-hint">No decks yet — create one above.</p>}
         {decks.map((d) => (
           <div key={d.name} className="deck-row" onClick={() => navigate(`/decks/${encodeURIComponent(d.name)}`)}>
-            <div>
+            <div className="deck-row-main">
               <strong>{d.name}</strong>
               {d.assembled && (
                 <span className="deck-built-badge" title="Built in paper — these cards are sleeved">
                   Built
                 </span>
               )}
-              {d.theme && <span className="deck-theme"> — {d.theme}</span>}
+              {d.theme && <span className="deck-theme"> — {summarizeContext(d.theme)}</span>}
             </div>
             <div className="deck-row-right">
               <span>
