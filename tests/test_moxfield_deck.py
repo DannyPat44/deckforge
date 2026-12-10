@@ -70,12 +70,12 @@ def test_commander_is_a_plain_string_not_a_one_element_list(moxfield, server):
     assert isinstance(result["commander"], str)
 
 
-def test_commander_appears_once_in_main_first_and_tagged(moxfield, server):
+def test_commander_appears_once_in_main_first_and_untagged(moxfield, server):
     result = server.moxfield_fetch_deck(DECK_ID)
     matches = [c for c in result["main"] if c["name"] == "Smaug the Magnificent"]
     assert len(matches) == 1
     assert result["main"][0]["name"] == "Smaug the Magnificent"
-    assert matches[0]["tags"] == ["commander"]
+    assert "tags" not in matches[0]
 
 
 def test_ordinary_cards_keep_the_bare_name_qty_shape(moxfield, server):
@@ -133,7 +133,7 @@ def test_save_as_writes_the_commander_onto_the_deck(moxfield, server, helpers):
     assert saved["commander"] == "Smaug the Magnificent"
     assert sum(c["qty"] for c in saved["main"]) == 100
     commanders = [c for c in saved["main"] if c["name"] == "Smaug the Magnificent"]
-    assert len(commanders) == 1 and commanders[0]["tags"] == ["commander"]
+    assert len(commanders) == 1 and not commanders[0].get("tags")
 
 
 def test_saved_deck_key_shape(moxfield, server, helpers):
@@ -198,7 +198,7 @@ def test_partner_commanders_come_back_as_a_list(moxfield, server, moxfield_deck_
     result = server.moxfield_fetch_deck(DECK_ID)
     assert result["commander"] == ["Smaug the Magnificent", "Thrasios, Triton Hero"]
     assert result["commander_count"] == 2
-    assert [c.get("tags") for c in result["main"][:2]] == [["commander"], ["commander"]]
+    assert [c.get("tags") for c in result["main"][:2]] == [None, None]
 
 
 def test_companions_land_in_the_sideboard(moxfield, server, moxfield_deck_raw):
@@ -240,7 +240,7 @@ def test_a_commander_also_sitting_in_the_mainboard_is_not_emitted_twice(
     result = server.moxfield_fetch_deck(DECK_ID)
     matches = [c for c in result["main"] if c["name"] == "Smaug the Magnificent"]
     assert len(matches) == 1
-    assert matches[0]["tags"] == ["commander"]
+    assert "tags" not in matches[0]
     assert result["main_count"] == 100
 
 

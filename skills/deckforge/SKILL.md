@@ -206,6 +206,53 @@ tags for you — that's the point where your judgment matters. Workflow:
 Never use a `land` tag: the card's type already says it is a land. Leave lands
 untagged (`tags: []`) unless the person asks for a role tag on one.
 
+Never tag the commander, with `commander` or any role tag, and leave
+`commander` out of the tag vocabulary and role counts: the deck's `commander`
+field already says which card it is. Save it with `tags: []`.
+
+## Deck context
+
+A deck's `theme` field is its deck context: short notes for whoever works on
+the deck next. Read it with `deck_context` before advising on a deck
+(`deck_list` shows only its first sentence). A line earns its place only if it
+would change which cards to add, cut or play AND can't be found in the cards
+or tags. Never include card text, role counts, swap lists, ownership, prices
+or change history.
+
+```
+[Colors] [archetype]: [how it wins].
+
+WINCONS:
+1. Card (role): why it wins.
+
+COMBOS:
+- Card + Card + Card: result. Needs: anything else required.
+
+RULES:
+- When [adding/cutting/comparing], do X because Y.
+
+SYNERGIES:
+- Card + Card: what to do, or what doesn't work.
+
+IMPROVEMENTS:
+- Area: what is weak and how to fix it.
+
+LIMITS:
+- Bracket, Game Changers and combo policy.
+```
+
+Only the summary is required: one sentence, 140 characters. Sections keep this
+order, and limits are 6, 5, 5, 4, 4 and 3 items. Aim for 200 words; the maximum is
+300. COMBOS lists every card that must be in play, and only mainboard cards.
+SYNERGIES is for non-obvious plays and common mistakes.
+IMPROVEMENTS says what the deck needs more or less of. The cards to cut or add
+are tags (`swap-out`, `owned-swap`, `from-chad`, `planned-swap`), not a list
+here.
+
+`deck_save` rejects a new or changed context that breaks this and says why. Fix
+the text and retry. Pass `allow_invalid_context=True` only when the person asks
+to skip the check; never to get past an error on your own.
+
 ## Purchase lists
 
 `purchase_list` needs both a saved deck and an imported collection. There

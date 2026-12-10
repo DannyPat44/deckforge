@@ -1,19 +1,59 @@
 import { useState } from 'react'
+import { ApiError } from '../api/client'
 import { parseContext, summarizeContext } from '../lib/deckContext'
 
 interface Props {
   value: string
-  onSave: (text: string) => void
+  onSave: (text: string, allowInvalid: boolean) => Promise<void>
 }
+
+const FORMAT = `One sentence: colors, archetype and how the deck wins.
+
+WINCONS:
+1. Card (role): why it wins.
+
+COMBOS:
+- Card + Card: result. Needs: anything else required.
+
+RULES:
+- When adding cards, do X because Y.
+
+SYNERGIES:
+- Card + Card: what to do or avoid.
+
+IMPROVEMENTS:
+- Area: what is weak and how to fix it.
+
+LIMITS:
+- Bracket, Game Changers and combo policy.`
 
 export default function DeckContextPanel({ value, onSave }: Props) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
 
-  const save = () => {
-    onSave(draft ?? value)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState<{ text: string; canOverride: boolean } | null>(null)
+
+  const save = async (allowInvalid: boolean) => {
+    setSaving(true)
+    try {
+      await onSave(draft ?? value, allowInvalid)
+      setDraft(null)
+      setProblem(null)
+    } catch (e) {
+      setProblem({
+        text: (e as Error).message,
+        canOverride: e instanceof ApiError && e.status === 422,
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const cancel = () => {
     setDraft(null)
+    setProblem(null)
   }
 
   return (
@@ -31,20 +71,38 @@ export default function DeckContextPanel({ value, onSave }: Props) {
         <span className="deck-context-actions">
           {editing ? (
             <>
-              <button onClick={save}>Save</button>
-              <button onClick={() => setDraft(null)}>Cancel</button>
+              <button onClick={() => save(false)} disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button onClick={cancel} disabled={saving}>
+                Cancel
+              </button>
             </>
           ) : (
             <button onClick={() => setDraft(value)}>Edit</button>
           )}
         </span>
       </div>
+      {problem && (
+        <div className="deck-context-problem" role="alert">
+          <div>
+            <strong>Not saved</strong>
+            <p>{problem.text}</p>
+          </div>
+          {problem.canOverride && (
+            <button onClick={() => save(true)} disabled={saving}>
+              Save anyway
+            </button>
+          )}
+        </div>
+      )}
       {editing && (
         <textarea
           className="deck-context-editor"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Plan, wincons, role counts, cuts, bracket..."
+          disabled={saving}
+          placeholder={FORMAT}
           autoFocus
         />
       )}

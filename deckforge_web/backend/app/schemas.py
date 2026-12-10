@@ -71,6 +71,7 @@ class DeckSaveIn(BaseModel):
     # deck_save tool: a client that doesn't know about this field (the deck
     # editor's autosave, say) must not unbuild a deck by omitting it.
     assembled: bool | None = None
+    allow_invalid_context: bool = False
 
 
 class RefreshCardsIn(BaseModel):

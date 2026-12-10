@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from deckforge_shared.deck_context import context_issues
 from deckforge_shared.decklist_text import deck_to_arena_text, parse_decklist_text
 from deckforge_shared.moxfield import (
     _deck_from_moxfield_result,
@@ -123,6 +124,10 @@ def save_deck(name: str, payload: DeckSaveIn) -> DeckSummary:
         "theme": payload.theme,
         "commander": payload.commander,
     }
+    if payload.theme != existing.get("theme", "") and not payload.allow_invalid_context:
+        issues = context_issues(payload.theme, deck)
+        if issues:
+            raise HTTPException(status_code=422, detail="\n".join(issues))
     _apply_assembled(deck, payload.assembled, existing)
     _save_deck_raw(name, deck)
     return DeckSummary(

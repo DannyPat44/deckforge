@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from deckforge_shared import orders as order_store
 from deckforge_shared import tokens as token_tools
+from deckforge_shared.deck_context import context_issues, summarize_context
 from deckforge_shared.decklist_text import (
     _normalize_commander,
     _primary_face,
@@ -153,7 +154,7 @@ def moxfield_fetch_deck(url_or_id: str, save_as: str | None = None) -> dict:
     Moxfield keeps a Commander deck's commander in its own "commanders"
     board, separate from the mainboard, so the commander has to be pulled in
     explicitly or a 100-card deck imports as 99 cards with no commander.
-    The commander(s) are prepended to "main" tagged "commander", and also set
+    The commander(s) are prepended to "main" untagged, and also set
     as the deck's top-level "commander" field (a name, or a list of names for
     partners — the same shapes deck_save and the export read).
 
@@ -1046,17 +1047,29 @@ def import_decklist(text: str, save_as: str) -> dict:
 # ---------------------------------------------------------------------
 @mcp.tool()
 def deck_list() -> list:
-    """Lists all locally saved decks with their name, theme, and mainboard card count."""
+    """
+    Lists all locally saved decks with their name, a one-line summary of their
+    deck context, and mainboard card count. Use deck_context for the full text.
+    """
     out = []
     for path in sorted(DECKS_DIR.glob("*.json")):
         d = json.loads(path.read_text())
         out.append({
             "name": d.get("name", path.stem),
-            "theme": d.get("theme", ""),
+            "summary": summarize_context(d.get("theme") or ""),
             "main_count": sum(c["qty"] for c in d.get("main", [])),
             "assembled": bool(d.get("assembled")),
         })
     return out
+
+
+@mcp.tool()
+def deck_context(name: str) -> dict:
+    """
+    Returns a deck's full context (plan, wincons, rules) without its card list.
+    This is the text deck_get and deck_save call "theme".
+    """
+    return {"name": name, "context": _load_deck_raw(name).get("theme") or ""}
 
 
 @mcp.tool()
@@ -1073,6 +1086,7 @@ def deck_save(
     theme: str | None = None,
     commander: str | list | None = None,
     assembled: bool | None = None,
+    allow_invalid_context: bool = False,
 ) -> dict:
     """
     Creates or overwrites a deck. mainboard/sideboard are lists of
@@ -1094,6 +1108,12 @@ def deck_save(
     OUT KEEPS the saved value, so a tags-only save never silently unbuilds
     a deck. Pass False to mark it taken apart again (which, like a deck that
     was never marked, simply carries no "assembled" field).
+
+    theme is the deck's context. A new or changed one must follow the deck
+    context format (one-sentence summary, then optional WINCONS, COMBOS,
+    RULES, SYNERGIES, IMPROVEMENTS and LIMITS lists); otherwise nothing is saved and the
+    error lists what to fix. Fix the text and retry. Pass
+    allow_invalid_context=True only when the person asks to skip the check.
     """
     existing = {}
     try:
@@ -1125,6 +1145,10 @@ def deck_save(
         # Not supplied -- carry the saved value over untouched, same as
         # commander, so a tags-only save can't quietly unbuild a deck.
         deck["assembled"] = existing["assembled"]
+    if deck["theme"] != existing.get("theme", "") and not allow_invalid_context:
+        issues = context_issues(deck["theme"], deck)
+        if issues:
+            raise ValueError("Deck not saved: its context breaks the format.\n- " + "\n- ".join(issues))
     _save_deck_raw(name, deck)
     return {
         "saved": name,

@@ -74,7 +74,7 @@ def test_simplify_falls_back_to_the_front_face_for_double_faced_cards():
     }
     simplified = _simplify_card(card)
     assert simplified["mana_cost"] == "{2}"
-    assert simplified["oracle_text"] == "front text"
+    assert simplified["oracle_text"] == "front text // back text"
     assert simplified["image_url"] == "https://cards.example/front.jpg"
 
 

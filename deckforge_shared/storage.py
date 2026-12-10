@@ -99,8 +99,7 @@ def carry_forward_on_import(existing: dict, deck: dict) -> dict:
     "wincon" is worse than a deck with no tags at all. A card still in the
     deck keeps its tags, a card that left the deck loses them, and a card
     that just arrived comes in untagged. Tags the import supplies itself
-    (moxfield_fetch_deck tags its commander) are kept and merged with the
-    saved ones, so neither side is dropped.
+    are kept and merged with the saved ones, so neither side is dropped.
 
     theme, commander and assembled follow deck_save's rule that what the
     caller doesn't supply is KEPT, not blanked: each is carried over only

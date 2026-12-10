@@ -2,6 +2,15 @@ import type { Card, ClaudeCommandStatus, Deck, DeckCard, DeckSummary } from '../
 
 const BASE = '/api'
 
+export class ApiError extends Error {
+  status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -9,7 +18,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.detail || `Request failed: ${res.status}`)
+    throw new ApiError(res.status, body.detail || `Request failed: ${res.status}`)
   }
   if (res.status === 204) return undefined as T
   return res.json()
@@ -39,6 +48,8 @@ export function saveDeck(
     // drops undefined keys, so the editor's autosave, which never sets it,
     // can't unbuild a deck. Only an explicit user toggle sends a boolean.
     assembled?: boolean
+    // Saves deck context that breaks the required format instead of a 422.
+    allow_invalid_context?: boolean
   },
 ): Promise<DeckSummary> {
   return request(`/decks/${encodeURIComponent(name)}`, {

@@ -49,25 +49,17 @@ def _moxfield_deck_result(data: dict, deck_id: str = "") -> dict:
     hand around. Pure: it reads the payload and writes nothing.
     """
 
-    def to_list(board: dict | None, tags: list[str] | None = None) -> list[dict]:
+    def to_list(board: dict | None) -> list[dict]:
         out = []
         for entry in (board or {}).values():
             card = entry.get("card", {})
-            item = {"name": card.get("name"), "qty": entry.get("quantity", 1)}
-            if tags:
-                # Only tagged entries carry a "tags" key, so an ordinary card
-                # keeps the {name, qty} shape the rest of the repo already
-                # reads with .get("tags") or [].
-                item["tags"] = list(tags)
-            out.append(item)
+            out.append({"name": card.get("name"), "qty": entry.get("quantity", 1)})
         return out
 
     def key(card: dict) -> str:
         return str(card.get("name") or "").strip().casefold()
 
-    # The export (_commander_names) falls back to the mainboard entry tagged
-    # "commander" when the field is missing, and asserts it appears once.
-    commanders = to_list(data.get("commanders"), tags=["commander"])
+    commanders = to_list(data.get("commanders"))
     commander_keys = {key(c) for c in commanders if key(c)}
 
     main = to_list(data.get("mainboard"))
