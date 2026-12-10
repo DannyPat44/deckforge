@@ -35,9 +35,8 @@ function Icon({ status }: { status: AvailabilityStatus }) {
 export default function AvailabilityIcon({ availability }: { availability?: Availability }) {
   if (!availability) return <span className="availability" />
   const { status, detail } = availability
-  const tip = `${ICONS[status].label}: ${detail}`
   return (
-    <span className="availability" role="img" aria-label={tip} data-tip={tip}>
+    <span className="availability" role="img" aria-label={`${ICONS[status].label}: ${detail}`} data-tip={detail}>
       <Icon status={status} />
     </span>
   )

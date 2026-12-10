@@ -74,9 +74,7 @@ def _counts(entries: list) -> dict[str, int]:
 def _friend_counts() -> dict[str, dict[str, int]]:
     """{display name: {card key: copies}} for every friend's collection."""
     return {
-        path.stem.removeprefix(FRIEND_PREFIX).replace("_", " ").title(): _counts(
-            _load_collection(path.stem)
-        )
+        path.stem.removeprefix(FRIEND_PREFIX).replace("_", " ").title(): _counts(_load_collection(path.stem))
         for path in sorted(COLLECTIONS_DIR.glob(f"{FRIEND_PREFIX}*.json"))
     }
 
@@ -117,7 +115,12 @@ def deck_availability(deck_name: str) -> dict[str, dict[str, dict[str, str]]]:
         short = [f"You own {owned} of {needed}"] if owned else []
         if any(free + have.get(key, 0) >= needed for have in friends.values()):
             return {"status": "friend", "detail": ". ".join([*short, *lenders])}
-        return {"status": "buy", "detail": ". ".join(short) or "You'd need to buy this"}
+        return {
+            "status": "buy",
+            "detail": ". ".join(
+                [*short, *lenders, "You'd need to buy more" if short or lenders else "You'd need to buy this"]
+            ),
+        }
 
     built = bool(deck.get("assembled"))
     in_main: dict[str, int] = {}

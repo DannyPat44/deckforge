@@ -61,7 +61,8 @@ def test_copy_in_another_built_deck_also_names_friends(store):
     deck(store, "Other", main=[("Sol Ring", 1)], assembled=True)
     deck(store, main=[("Sol Ring", 1)])
     assert main_card("Sol Ring") == {
-        "status": "in_use", "detail": "Your copy is in Other. Chad has 3",
+        "status": "in_use",
+        "detail": "Your copy is in Other. Chad has 3",
     }
 
 
@@ -94,7 +95,20 @@ def test_basic_lands_are_always_owned(store):
 def test_owning_too_few_copies(store):
     own(store, ("Rat", 1))
     deck(store, main=[("Rat", 3)])
-    assert main_card("Rat") == {"status": "buy", "detail": "You own 1 of 3"}
+    assert main_card("Rat") == {"status": "buy", "detail": "You own 1 of 3. You'd need to buy more"}
+
+
+def test_a_friend_with_too_few_copies_is_still_named(store):
+    own(store, ("Rat", 1), collection="friend_chad")
+    deck(store, main=[("Rat", 3)])
+    assert main_card("Rat")["detail"] == "Chad has 1. You'd need to buy more"
+
+
+def test_every_friend_with_a_copy_is_named(store):
+    own(store, ("Rat", 1), collection="friend_chad")
+    own(store, ("Rat", 2), collection="friend_alex")
+    deck(store, main=[("Rat", 1)])
+    assert main_card("Rat") == {"status": "friend", "detail": "Alex has 2. Chad has 1"}
 
 
 def test_sideboard_copy_is_on_top_of_the_mainboard_one(store):
@@ -106,9 +120,13 @@ def test_sideboard_copy_is_on_top_of_the_mainboard_one(store):
 
 
 def test_on_order(store, monkeypatch):
-    monkeypatch.setattr(availability.orders, "on_order", lambda counts: {
-        "sol ring": {"qty": 1, "orders": [{"seller": "CardShop"}]},
-    })
+    monkeypatch.setattr(
+        availability.orders,
+        "on_order",
+        lambda counts: {
+            "sol ring": {"qty": 1, "orders": [{"seller": "CardShop"}]},
+        },
+    )
     deck(store, main=[("Sol Ring", 1)])
     assert main_card("Sol Ring") == {"status": "ordered", "detail": "On order from CardShop"}
 
