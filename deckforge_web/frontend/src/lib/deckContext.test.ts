@@ -37,9 +37,9 @@ test('parse splits headings, ordered and bullet lists, and paragraphs', () => {
   assert.deepEqual(parseContext(text), [
     { kind: 'paragraph', text: 'Intro line.\nMore intro.' },
     { kind: 'heading', text: 'WINCONS (all fed by drawing a lot):' },
-    { kind: 'list', ordered: true, items: ['Crawler - drains', 'Horde'] },
+    { kind: 'list', ordered: true, start: 1, items: ['Crawler - drains', 'Horde'] },
     { kind: 'heading', text: 'ROLE COUNTS:' },
-    { kind: 'list', ordered: false, items: ['Draw: 12', 'Counters: 8'] },
+    { kind: 'list', ordered: false, start: 1, items: ['Draw: 12', 'Counters: 8'] },
   ])
 })
 
@@ -50,6 +50,14 @@ test('a sentence that merely ends in a colon is not a heading', () => {
 test('a list directly after a paragraph still splits', () => {
   assert.deepEqual(parseContext('Notes\n- a\n- b'), [
     { kind: 'paragraph', text: 'Notes' },
-    { kind: 'list', ordered: false, items: ['a', 'b'] },
+    { kind: 'list', ordered: false, start: 1, items: ['a', 'b'] },
+  ])
+})
+
+test('numbering continues when bullets interrupt an ordered list', () => {
+  assert.deepEqual(parseContext('1. a\n- note\n2. b'), [
+    { kind: 'list', ordered: true, start: 1, items: ['a'] },
+    { kind: 'list', ordered: false, start: 1, items: ['note'] },
+    { kind: 'list', ordered: true, start: 2, items: ['b'] },
   ])
 })

@@ -1,11 +1,11 @@
 export type ContextBlock =
   | { kind: 'heading'; text: string }
   | { kind: 'paragraph'; text: string }
-  | { kind: 'list'; ordered: boolean; items: string[] }
+  | { kind: 'list'; ordered: boolean; start: number; items: string[] }
 
 const SUMMARY_MAX = 140
 const SENTENCE_END = /[.!?](?=\s)/
-const ORDERED_ITEM = /^\d+[.)]\s+(.*)$/
+const ORDERED_ITEM = /^(\d+)[.)]\s+(.*)$/
 const BULLET_ITEM = /^[-*]\s+(.*)$/
 
 // "WINCONS:" or "SEPHIROTH (both faces, checked on Scryfall):" -- all caps
@@ -35,12 +35,12 @@ export function parseContext(text: string): ContextBlock[] {
     }
     const ordered = ORDERED_ITEM.exec(line)
     const bullet = ordered ? null : BULLET_ITEM.exec(line)
-    const item = ordered?.[1] ?? bullet?.[1]
+    const item = ordered?.[2] ?? bullet?.[1]
     const last = blocks[blocks.length - 1]
     if (item !== undefined) {
       const isOrdered = ordered !== null
       if (last?.kind === 'list' && last.ordered === isOrdered) last.items.push(item)
-      else blocks.push({ kind: 'list', ordered: isOrdered, items: [item] })
+      else blocks.push({ kind: 'list', ordered: isOrdered, start: Number(ordered?.[1] ?? 1), items: [item] })
     } else if (isHeading(line)) {
       blocks.push({ kind: 'heading', text: line })
     } else if (last?.kind === 'paragraph' && last.text) {

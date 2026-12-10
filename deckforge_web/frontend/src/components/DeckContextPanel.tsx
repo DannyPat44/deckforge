@@ -63,13 +63,13 @@ function ContextBody({ text }: { text: string }) {
       {parseContext(text).map((b, i) => {
         if (b.kind === 'heading') return <h4 key={i}>{b.text}</h4>
         if (b.kind === 'paragraph') return <p key={i}>{b.text}</p>
-        const List = b.ordered ? 'ol' : 'ul'
-        return (
-          <List key={i}>
-            {b.items.map((item, j) => (
-              <li key={j}>{item}</li>
-            ))}
-          </List>
+        const items = b.items.map((item, j) => <li key={j}>{item}</li>)
+        return b.ordered ? (
+          <ol key={i} start={b.start}>
+            {items}
+          </ol>
+        ) : (
+          <ul key={i}>{items}</ul>
         )
       })}
     </>
