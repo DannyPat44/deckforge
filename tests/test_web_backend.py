@@ -83,7 +83,7 @@ def test_saving_deck_context_keeps_cards_tags_commander_assembled_and_link(store
     routes.save_deck("Nelly", save_in(
         main=[{"name": "Nelly Borca", "qty": 1, "tags": ["commander"]}],
         side=[{"name": "Sol Ring", "qty": 1, "tags": ["ramp"]}],
-        theme=CONTEXT, commander="Nelly Borca",
+        theme=CONTEXT, commander="Nelly Borca", allow_invalid_context=True,
     ))
 
     saved = helpers.read_deck("Nelly")
@@ -338,3 +338,27 @@ def test_a_reply_that_is_only_the_marker():
 def test_marker_like_text_mid_sentence_is_not_the_marker():
     text = "I would not say CARDS_MENTIONED: anything here mid-sentence, sorry."
     assert extract(text) == (text, [])
+
+
+# ==========================================================================
+# Deck context format
+# ==========================================================================
+BAD_CONTEXT = "Summary.\n\nNOTES:\n- x"
+
+
+def test_save_rejects_a_bad_context_and_writes_nothing(store, helpers):
+    from fastapi import HTTPException
+
+    store._save_deck_raw("D", {"name": "D", "main": [], "side": [], "theme": "Good."})
+    with pytest.raises(HTTPException) as excinfo:
+        routes.save_deck("D", save_in(main=[], side=[], theme=BAD_CONTEXT))
+    assert excinfo.value.status_code == 422
+    assert "NOTES" in excinfo.value.detail
+    assert helpers.read_deck("D")["theme"] == "Good."
+
+
+def test_save_context_override_then_ordinary_autosave(store, helpers):
+    routes.save_deck("D", save_in(main=[], side=[], theme=BAD_CONTEXT, allow_invalid_context=True))
+    routes.save_deck("D", save_in(main=[{"name": "Sol Ring", "qty": 1}], side=[], theme=BAD_CONTEXT))
+    saved = helpers.read_deck("D")
+    assert saved["theme"] == BAD_CONTEXT and len(saved["main"]) == 1

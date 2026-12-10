@@ -59,6 +59,7 @@ UI_INTENTIONALLY_OMITS = {
     "open_web_gui": "opens the GUI itself; a button for it inside the GUI would be circular",
     "scryfall_card": "the GUI reads cards through its own cached /cards/{name} route",
     "scryfall_search": "the GUI has its own /cards/search backed by the local cache",
+    "deck_context": "the GUI shows it in the Deck context panel",
     "deck_get": "the GUI has GET /decks/{name}",
     "deck_list": "the GUI has GET /decks",
 }

@@ -16,6 +16,7 @@ import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
 import DeckStatsSidebar from './DeckStatsSidebar'
 import DeckContextPanel from './DeckContextPanel'
+import DeckHeader from './DeckHeader'
 
 export default function DeckEditorView() {
   const { name = '' } = useParams()
@@ -129,7 +130,16 @@ export default function DeckEditorView() {
     )
   }
 
-  const handleThemeChange = (theme: string) => {
+  const handleContextSave = async (theme: string, allowInvalid: boolean) => {
+    if (!deck) return
+    window.clearTimeout(saveTimer.current)
+    await saveDeck(name, {
+      main: deck.main.map(({ name, qty, tags }) => ({ name, qty, tags })),
+      side: deck.side.map(({ name, qty, tags }) => ({ name, qty, tags })),
+      theme,
+      commander: deck.commander,
+      allow_invalid_context: allowInvalid,
+    })
     update((d) => ({ ...d, theme }))
   }
 
@@ -187,57 +197,24 @@ export default function DeckEditorView() {
   if (error) return <p className="error">{error}</p>
   if (!deck) return <p>Loading…</p>
 
+  const commanderCard = deck.main.find((l) => l.name === deck.commander)?.card ?? null
+
   return (
     <div className="deck-editor">
-      <div className="deck-editor-header">
-        <button className="link-button" onClick={() => navigate('/')}>
-          ← Decks
-        </button>
-        <h2>{deck.name}</h2>
-        <label className="assembled-toggle">
-          <input
-            type="checkbox"
-            checked={deck.assembled}
-            disabled={savingAssembled}
-            onChange={(e) => handleAssembledChange(e.target.checked)}
-          />
-          <span className="assembled-toggle-text">
-            Built in paper
-            <span className="assembled-hint">
-              Purchase planning counts these cards as already sleeved
-            </span>
-          </span>
-        </label>
-        <button onClick={handleRefresh} disabled={refreshing}>
-          {refreshing ? 'Refreshing…' : 'Refresh prices'}
-        </button>
-        <button onClick={() => setShowImport(true)}>Import</button>
-        <button onClick={handleExport} disabled={exporting}>
-          {exporting ? 'Exporting…' : 'Export'}
-        </button>
-        <select
-          className="sort-select"
-          value={groupMode}
-          onChange={(e) => setGroupMode(e.target.value as GroupMode)}
-          aria-label="Group cards by"
-        >
-          <option value="type">Group: Type</option>
-          <option value="tag">Group: Tag</option>
-        </select>
-        <select
-          className="sort-select"
-          value={sortMode}
-          onChange={(e) => setSortMode(e.target.value as SortMode)}
-          aria-label="Sort cards by"
-        >
-          <option value="name">Sort: Name</option>
-          <option value="cmc">Sort: Mana Value</option>
-          <option value="type">Sort: Type</option>
-          <option value="price">Sort: Price</option>
-        </select>
-      </div>
+      <DeckHeader
+        deck={deck}
+        commander={commanderCard}
+        savingAssembled={savingAssembled}
+        refreshing={refreshing}
+        exporting={exporting}
+        onBack={() => navigate('/')}
+        onAssembledChange={handleAssembledChange}
+        onRefresh={handleRefresh}
+        onImport={() => setShowImport(true)}
+        onExport={handleExport}
+      />
 
-      <DeckContextPanel value={deck.theme} onSave={handleThemeChange} />
+      <DeckContextPanel value={deck.theme} onSave={handleContextSave} />
 
       <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck)} />
 
@@ -254,6 +231,27 @@ export default function DeckEditorView() {
           }}
         />
       )}
+
+      <div className="deck-view-controls">
+        <select
+          value={groupMode}
+          onChange={(e) => setGroupMode(e.target.value as GroupMode)}
+          aria-label="Group cards by"
+        >
+          <option value="type">Group: Type</option>
+          <option value="tag">Group: Tag</option>
+        </select>
+        <select
+          value={sortMode}
+          onChange={(e) => setSortMode(e.target.value as SortMode)}
+          aria-label="Sort cards by"
+        >
+          <option value="name">Sort: Name</option>
+          <option value="cmc">Sort: Mana Value</option>
+          <option value="type">Sort: Type</option>
+          <option value="price">Sort: Price</option>
+        </select>
+      </div>
 
       <div className="deck-columns">
         <DeckColumn
@@ -284,7 +282,7 @@ export default function DeckEditorView() {
           onTagsChange={handleTagsChange}
           onHoverCard={setPreviewCard}
         />
-        <DeckStatsSidebar mainboard={deck.main} previewCard={previewCard} />
+        <DeckStatsSidebar mainboard={deck.main} previewCard={previewCard ?? commanderCard} />
       </div>
     </div>
   )

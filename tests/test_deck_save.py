@@ -201,14 +201,14 @@ def test_assembled_only_save_disturbs_nothing_else(server, helpers):
 
 
 # ==========================================================================
-# deck_list / deck_get / deck_delete
+# deck_list / deck_context / deck_get / deck_delete
 # ==========================================================================
-def test_deck_list_reports_theme_count_and_assembled(server, helpers):
+def test_deck_list_reports_summary_count_and_assembled(server, helpers):
     server.deck_save("A", helpers.cards(("Sol Ring", 1), ("Island", 9)), theme="ramp",
                      assembled=True)
     server.deck_save("B", helpers.cards(("Lightning Bolt", 4)))
     listed = {d["name"]: d for d in server.deck_list()}
-    assert listed["A"] == {"name": "A", "theme": "ramp", "main_count": 10, "assembled": True}
+    assert listed["A"] == {"name": "A", "summary": "ramp", "main_count": 10, "assembled": True}
     assert listed["B"]["assembled"] is False
 
 
@@ -235,3 +235,31 @@ def test_deck_names_sanitize_to_one_file(server, store, helpers):
     server.deck_save("You Sure about that?", helpers.cards(("Sol Ring", 1)))
     assert store._deck_path("You Sure about that?") == store._deck_path("You Sure about that_")
     assert helpers.read_deck("You Sure about that_")["main"][0]["name"] == "Sol Ring"
+
+
+# ==========================================================================
+# Deck context
+# ==========================================================================
+def test_deck_list_returns_only_the_context_summary(server):
+    server.deck_save("A", CARDS, theme="\n\nElves go wide. Then draw.\n\nWINCONS:\n1. Craterhoof",
+                     allow_invalid_context=True)
+    listed = next(d for d in server.deck_list() if d["name"] == "A")
+    assert listed["summary"] == "Elves go wide."
+    assert "theme" not in listed, "a partial theme could be saved back over the full one"
+
+
+def test_deck_list_clamps_a_long_summary(server):
+    server.deck_save("A", CARDS, theme="a" * 300, allow_invalid_context=True)
+    summary = next(d for d in server.deck_list() if d["name"] == "A")["summary"]
+    assert len(summary) == 140 and summary.endswith("…")
+
+
+def test_deck_list_summary_is_empty_without_context(server):
+    server.deck_save("A", CARDS, theme="")
+    assert next(d for d in server.deck_list() if d["name"] == "A")["summary"] == ""
+
+
+def test_deck_context_returns_the_full_text_without_cards(server):
+    text = "Elves go wide. Then draw.\n\nWINCONS:\n1. Craterhoof"
+    server.deck_save("A", CARDS, theme=text, allow_invalid_context=True)
+    assert server.deck_context("A") == {"name": "A", "context": text}

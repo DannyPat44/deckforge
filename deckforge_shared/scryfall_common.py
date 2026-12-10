@@ -26,7 +26,8 @@ def _simplify_card(c: dict) -> dict:
         "mana_cost": c.get("mana_cost") or (faces[0].get("mana_cost") if faces else None),
         "cmc": c.get("cmc"),
         "type_line": c.get("type_line"),
-        "oracle_text": c.get("oracle_text") or (faces[0].get("oracle_text") if faces else None),
+        "oracle_text": c.get("oracle_text")
+        or (" // ".join(f.get("oracle_text") or "" for f in faces) if faces else None),
         "colors": c.get("colors"),
         "color_identity": c.get("color_identity"),
         "power": c.get("power"),

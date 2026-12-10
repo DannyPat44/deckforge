@@ -14,15 +14,9 @@ def search_cards(q: str, limit: int = 20) -> dict:
     return {"query": q, "count": len(cards), "cards": cards}
 
 
-@router.get("/cards/{name}", response_model=CardOut)
-def get_card(name: str) -> dict:
-    card = cache.get_card_cached(name)
-    if card is None:
-        raise HTTPException(status_code=404, detail=f"No card found matching '{name}'.")
-    return card
-
-
-@router.get("/cards/{name}/image")
+# :path, because double-faced names contain " // "; the image route goes first
+# or the bare one would swallow it.
+@router.get("/cards/{name:path}/image")
 def get_card_image(name: str) -> FileResponse:
     card = cache.get_card_cached(name)
     if card is None or not card.get("local_image_path"):
@@ -31,6 +25,14 @@ def get_card_image(name: str) -> FileResponse:
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"No image available for '{name}'.")
     return FileResponse(path, media_type="image/jpeg")
+
+
+@router.get("/cards/{name:path}", response_model=CardOut)
+def get_card(name: str) -> dict:
+    card = cache.get_card_cached(name)
+    if card is None:
+        raise HTTPException(status_code=404, detail=f"No card found matching '{name}'.")
+    return card
 
 
 @router.post("/cards/refresh")

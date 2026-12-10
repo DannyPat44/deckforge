@@ -217,7 +217,7 @@ def test_reimport_keeps_theme_commander_assembled_and_every_tag(
     assert result["overwrote_existing_deck"] is True
 
 
-def test_reimport_merges_the_imports_own_commander_tag(
+def test_reimport_adds_no_commander_tag(
     serve_deck, server, store, helpers, fixture_names
 ):
     serve_deck()
@@ -227,8 +227,7 @@ def test_reimport_merges_the_imports_own_commander_tag(
 
     saved = helpers.read_deck("Greed")
     smaug_tags = tags_of(saved, "Smaug the Magnificent")
-    assert "commander" in smaug_tags, "the import's own tag was dropped"
-    assert own("Smaug the Magnificent") in smaug_tags, "the saved tag was dropped"
+    assert smaug_tags == [own("Smaug the Magnificent")]
 
 
 def test_shuffled_reimport_keeps_every_card_its_own_tag(

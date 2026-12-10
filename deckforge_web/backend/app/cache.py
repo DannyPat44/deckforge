@@ -11,6 +11,7 @@ import sqlite3
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 
 import requests
 
@@ -41,7 +42,7 @@ def _row_to_card_out(row: sqlite3.Row) -> dict:
     d["color_identity"] = json.loads(d.pop("color_identity_json") or "null")
     d["set"] = d.pop("set_code")
     name_key = d["name_key"]
-    d["image_url"] = f"/api/cards/{name_key}/image" if d.get("local_image_path") else None
+    d["image_url"] = f"/api/cards/{quote(name_key, safe='')}/image" if d.get("local_image_path") else None
     return d
 
 

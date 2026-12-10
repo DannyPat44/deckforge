@@ -38,6 +38,7 @@ body {
 }
 
 #root {
+  overflow-x: clip;
   min-height: 100svh;
 }
 
