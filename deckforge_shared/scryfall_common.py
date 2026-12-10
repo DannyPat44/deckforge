@@ -15,6 +15,8 @@ REQUEST_HEADERS = {
 
 
 def _simplify_card(c: dict) -> dict:
+    if c.get("layout") == "reversible_card":
+        c = {**c, **c["card_faces"][0]}
     faces = c.get("card_faces")
     image = None
     if c.get("image_uris"):

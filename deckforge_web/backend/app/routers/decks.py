@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from deckforge_shared.availability import deck_availability
 from deckforge_shared.deck_context import context_issues
 from deckforge_shared.decklist_text import deck_to_arena_text, parse_decklist_text
 from deckforge_shared.moxfield import (
@@ -109,6 +110,15 @@ def get_deck(name: str) -> DeckOut:
         main=_to_lines(deck.get("main", []), cards_by_key),
         side=_to_lines(deck.get("side", []), cards_by_key),
     )
+
+
+@router.get("/decks/{name}/availability")
+def get_availability(name: str) -> dict[str, dict[str, dict[str, str]]]:
+    """Where each card would come from, apart from the deck so it can refresh after a save."""
+    try:
+        return deck_availability(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
 
 
 @router.put("/decks/{name}", response_model=DeckSummary)

@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from deckforge_shared import orders as order_store
 from deckforge_shared import tokens as token_tools
+from deckforge_shared.availability import _assembled_commitments
 from deckforge_shared.deck_context import context_issues, summarize_context
 from deckforge_shared.decklist_text import (
     _normalize_commander,
@@ -1326,16 +1327,6 @@ def collection_delete(collection_name: str) -> dict:
 # Purchase list
 # ---------------------------------------------------------------------
 
-# Basic lands are never treated as tied up in an assembled deck: nobody
-# tracks which physical Island is sleeved where, and a collection's basic
-# count is not a real constraint on building another deck.
-BASIC_LAND_NAMES = frozenset(
-    name.lower()
-    for base in ("Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes")
-    for name in (base, f"Snow-Covered {base}")
-)
-
-
 def _is_own_collection(collection_name: str) -> bool:
     """
     Whether a collection name refers to the person's own collection.
@@ -1346,42 +1337,6 @@ def _is_own_collection(collection_name: str) -> bool:
     which file is read decides this too.
     """
     return _collection_path(collection_name) == _collection_path(DEFAULT_COLLECTION)
-
-
-def _assembled_commitments(exclude_deck_name: str) -> dict:
-    """
-    Cards tied up in physically assembled decks, keyed by lowercase primary
-    face name: {"name", "qty" (total copies committed), "decks": {name: qty}}.
-
-    The deck being planned is excluded -- a deck must never count against
-    itself, or marking a built deck assembled would make every card in it
-    look missing. Exclusion is by deck file path, so it holds regardless of
-    how the caller spelled the deck name. Basic lands are skipped.
-    """
-    exclude_path = _deck_path(exclude_deck_name)
-    out = {}
-    for path in sorted(DECKS_DIR.glob("*.json")):
-        if path == exclude_path:
-            continue
-        try:
-            deck = json.loads(path.read_text())
-        except (OSError, ValueError):
-            continue
-        if not deck.get("assembled"):
-            continue
-        deck_name = deck.get("name", path.stem)
-        for c in deck.get("main", []) + deck.get("side", []):
-            name = _primary_face(str(c.get("name", "")))
-            key = name.lower()
-            if not key or key in BASIC_LAND_NAMES:
-                continue
-            qty = int(c.get("qty", 0) or 0)
-            if qty <= 0:
-                continue
-            info = out.setdefault(key, {"name": name, "qty": 0, "decks": {}})
-            info["qty"] += qty
-            info["decks"][deck_name] = info["decks"].get(deck_name, 0) + qty
-    return out
 
 
 def _apply_commitments(needed: dict, have: dict, commitments: dict) -> tuple[dict, list[dict]]:

@@ -57,6 +57,15 @@ export interface DeckSummary {
 
 export type BoardName = 'main' | 'side'
 
+export type AvailabilityStatus = 'owned' | 'in_use' | 'ordered' | 'friend' | 'buy'
+
+export interface Availability {
+  status: AvailabilityStatus
+  detail: string
+}
+
+export type DeckAvailability = Record<BoardName, Record<string, Availability>>
+
 export interface ClaudeCommandStatus {
   status: 'running' | 'done' | 'cancelled'
   elapsed_seconds?: number | null

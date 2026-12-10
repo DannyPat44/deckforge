@@ -368,6 +368,8 @@
 
 .deck-view-controls {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
   margin-bottom: 12px;
@@ -656,6 +658,97 @@
   opacity: 0.7;
 }
 
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 20;
+  width: max-content;
+  max-width: 240px;
+  padding: 5px 9px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 30%);
+  color: var(--text-h);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.availability[data-tip]:hover::after,
+.availability-legend [data-tip]:hover::after {
+  left: 0;
+  transform: none;
+}
+
+/* A faded control would fade its tooltip too. */
+.card-row-compact button[data-tip]:hover,
+.card-row-compact button[data-tip]:focus-visible {
+  opacity: 1;
+}
+
+/* Where each card would come from */
+.availability {
+  display: inline-flex;
+  flex: 0 0 16px;
+}
+
+.availability-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.availability-owned {
+  color: #3f9d6b;
+}
+
+.availability-in_use {
+  color: #c98a1b;
+}
+
+.availability-ordered {
+  color: #2f9bb3;
+}
+
+.availability-friend {
+  color: #5b8def;
+}
+
+.availability-buy {
+  color: var(--danger);
+}
+
+.availability-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 auto 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.availability-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* Compact card row */
 .card-row-compact {
   display: flex;
@@ -694,8 +787,55 @@
   text-align: center;
 }
 
-.row-name {
+.row-name-cell {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row-copy {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: none;
+  background: none;
+  color: var(--text);
+  opacity: 0;
+}
+
+.row-copy svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-row-compact:hover .row-copy,
+.row-copy:focus-visible {
+  opacity: 0.6;
+}
+
+.card-row-compact .row-copy:hover,
+.card-row-compact .row-copy.copied,
+.card-row-compact .row-copy.failed {
+  opacity: 1;
+}
+
+.row-copy.copied {
+  color: #3f9d6b;
+}
+
+.row-copy.failed {
+  color: var(--danger);
+}
+
+.row-name {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

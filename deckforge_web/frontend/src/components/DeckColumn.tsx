@@ -1,4 +1,4 @@
-import type { BoardName, Card, DeckLine } from '../types'
+import type { Availability, BoardName, Card, DeckLine } from '../types'
 import { groupByCategory, groupByTag, type GroupMode, type SortMode } from '../lib/cardStats'
 import CardRowEditable from './CardRowEditable'
 import CardSearchBar from './CardSearchBar'
@@ -7,6 +7,7 @@ interface Props {
   title: string
   board: BoardName
   lines: DeckLine[]
+  availability?: Record<string, Availability>
   sortMode: SortMode
   groupMode: GroupMode
   commander?: string | null
@@ -23,6 +24,7 @@ export default function DeckColumn({
   title,
   board,
   lines,
+  availability,
   sortMode,
   groupMode,
   commander,
@@ -58,6 +60,7 @@ export default function DeckColumn({
               <CardRowEditable
                 key={line.name}
                 line={line}
+                availability={availability?.[line.name]}
                 moveLabel={moveLabel}
                 isCommander={board === 'main' && line.name === commander}
                 onSetCommander={

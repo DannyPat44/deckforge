@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import type { BoardName, Card, Deck, DeckLine } from '../types'
+import type { BoardName, Card, Deck, DeckAvailability, DeckLine } from '../types'
 import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
   exportDeckAndOpenMoxfield,
+  getAvailability,
   getDeck,
   importReplaceDeck,
   importReplaceDeckFromMoxfield,
@@ -16,6 +17,7 @@ import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
 import DeckStatsSidebar from './DeckStatsSidebar'
 import DeckContextPanel from './DeckContextPanel'
+import { AvailabilityLegend } from './AvailabilityIcon'
 import DeckHeader from './DeckHeader'
 
 export default function DeckEditorView() {
@@ -30,7 +32,17 @@ export default function DeckEditorView() {
   const [sortMode, setSortMode] = usePersistedChoice<SortMode>('deckforge.sortMode', SORT_MODES, 'name')
   const [groupMode, setGroupMode] = usePersistedChoice<GroupMode>('deckforge.groupMode', GROUP_MODES, 'type')
   const [previewCard, setPreviewCard] = useState<Card | null>(null)
+  const [availability, setAvailability] = useState<DeckAvailability | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
+
+  // The symbols are extra information: without them the deck still works.
+  const loadAvailability = useCallback(() => {
+    getAvailability(name)
+      .then(setAvailability)
+      .catch(() => setAvailability(null))
+  }, [name])
+
+  useEffect(loadAvailability, [loadAvailability])
 
   useEffect(() => {
     let cancelled = false
@@ -51,10 +63,12 @@ export default function DeckEditorView() {
           side: next.side.map(({ name, qty, tags }) => ({ name, qty, tags })),
           theme: next.theme,
           commander: next.commander,
-        }).catch((e) => setError(e.message))
+        })
+          .then(loadAvailability)
+          .catch((e) => setError(e.message))
       }, 500)
     },
-    [name],
+    [name, loadAvailability],
   )
 
   const update = (mutate: (d: Deck) => Deck) => {
@@ -164,6 +178,7 @@ export default function DeckEditorView() {
         assembled,
       })
       setDeck((prev) => (prev ? { ...prev, assembled: saved.assembled } : prev))
+      loadAvailability()
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -216,7 +231,7 @@ export default function DeckEditorView() {
 
       <DeckContextPanel value={deck.theme} onSave={handleContextSave} />
 
-      <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck)} />
+      <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck).then(loadAvailability)} />
 
       {showImport && (
         <ImportModal
@@ -228,11 +243,13 @@ export default function DeckEditorView() {
               ? await importReplaceDeckFromMoxfield(name, url)
               : await importReplaceDeck(name, text!)
             setDeck(fresh)
+            loadAvailability()
           }}
         />
       )}
 
       <div className="deck-view-controls">
+        <AvailabilityLegend />
         <select
           value={groupMode}
           onChange={(e) => setGroupMode(e.target.value as GroupMode)}
@@ -258,6 +275,7 @@ export default function DeckEditorView() {
           title="Mainboard"
           board="main"
           lines={deck.main}
+          availability={availability?.main}
           sortMode={sortMode}
           groupMode={groupMode}
           commander={deck.commander}
@@ -273,6 +291,7 @@ export default function DeckEditorView() {
           title="Sideboard"
           board="side"
           lines={deck.side}
+          availability={availability?.side}
           sortMode={sortMode}
           groupMode={groupMode}
           onAdd={handleAdd}

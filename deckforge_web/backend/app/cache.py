@@ -1,7 +1,8 @@
 """
 Cache-through layer between the web app and Scryfall: metadata + images are
 fetched once, stored in SQLite + a local image directory, and served from
-there on every subsequent request. Oracle text/images never change once
+there on every subsequent request. A card in the default collection uses the
+printing owned there; any other uses Scryfall's default. Oracle text/images never change once
 cached; prices only update via an explicit refresh (see refresh_cards).
 """
 
@@ -17,6 +18,13 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from deckforge_shared.scryfall_common import REQUEST_HEADERS, SCRYFALL_BASE, _simplify_card
+from deckforge_shared.storage import (
+    OwnedPrinting,
+    _card_key,
+    _collection_path,
+    _load_collection,
+    owned_printings,
+)
 
 from .db import IMAGES_DIR, SYMBOLS_DIR, get_conn
 
@@ -32,8 +40,28 @@ def _name_key(name: str) -> str:
     return name.strip().lower()
 
 
-def _image_filename(name_key: str) -> str:
-    return SAFE_RE.sub("_", name_key) + ".jpg"
+_owned_cache: tuple[int, dict[str, OwnedPrinting]] = (-1, {})
+
+
+def _owned() -> dict[str, OwnedPrinting]:
+    """The default collection's printings, re-read only when its file changes."""
+    global _owned_cache
+    try:
+        mtime = _collection_path("default").stat().st_mtime_ns
+    except FileNotFoundError:
+        return {}
+    if _owned_cache[0] != mtime:
+        _owned_cache = (mtime, owned_printings(_load_collection()))
+    return _owned_cache[1]
+
+
+def _identifier(name: str) -> dict:
+    owned = _owned().get(_card_key(name))
+    return {"id": owned.scryfall_id} if owned else {"name": name}
+
+
+def _image_filename(name_key: str, scryfall_id: str | None) -> str:
+    return SAFE_RE.sub("_", f"{name_key}_{scryfall_id}" if scryfall_id else name_key) + ".jpg"
 
 
 def _row_to_card_out(row: sqlite3.Row) -> dict:
@@ -42,14 +70,21 @@ def _row_to_card_out(row: sqlite3.Row) -> dict:
     d["color_identity"] = json.loads(d.pop("color_identity_json") or "null")
     d["set"] = d.pop("set_code")
     name_key = d["name_key"]
-    d["image_url"] = f"/api/cards/{quote(name_key, safe='')}/image" if d.get("local_image_path") else None
+    d["image_url"] = (
+        f"/api/cards/{quote(name_key, safe='')}/image?v={d['scryfall_id']}"
+        if d.get("local_image_path")
+        else None
+    )
+    owned = _owned().get(_card_key(d["name"]))
+    if owned and owned.foil and owned.scryfall_id == d["scryfall_id"] and d["price_usd_foil"]:
+        d["price_usd"] = d["price_usd_foil"]
     return d
 
 
-def _download_image(name_key: str, url: str | None) -> str | None:
+def _download_image(name_key: str, scryfall_id: str | None, url: str | None) -> str | None:
     if not url:
         return None
-    filename = _image_filename(name_key)
+    filename = _image_filename(name_key, scryfall_id)
     dest = IMAGES_DIR / filename
     if dest.exists():
         return filename
@@ -65,7 +100,9 @@ def _download_image(name_key: str, url: str | None) -> str | None:
 def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
     name_key = _name_key(simplified["name"])
     now = _now()
-    local_image_path = _download_image(name_key, simplified.get("image_url"))
+    local_image_path = _download_image(
+        name_key, simplified.get("scryfall_id"), simplified.get("image_url")
+    )
 
     with get_conn() as conn:
         conn.execute(
@@ -124,28 +161,7 @@ def _fetch_row(name_key: str) -> sqlite3.Row | None:
 
 
 def get_card_cached(name: str) -> dict | None:
-    name_key = _name_key(name)
-    row = _fetch_row(name_key)
-    if row is not None:
-        return _row_to_card_out(row)
-
-    try:
-        res = requests.get(
-            f"{SCRYFALL_BASE}/cards/named",
-            params={"fuzzy": name},
-            headers=REQUEST_HEADERS,
-            timeout=HTTP_TIMEOUT,
-        )
-        if res.status_code == 404:
-            return None
-        res.raise_for_status()
-        data = res.json()
-        simplified = _simplify_card(data)
-        simplified["scryfall_id"] = data.get("id")
-        return _upsert_card(simplified)
-    except requests.RequestException:
-        # Scryfall down/slow/erroring -- treat as unresolved rather than 500ing.
-        return None
+    return get_cards_bulk([name]).get(_name_key(name))
 
 
 def get_cards_bulk(names: list[str]) -> dict:
@@ -163,8 +179,10 @@ def get_cards_bulk(names: list[str]) -> dict:
     for name_key in unique:
         row = _fetch_row(name_key)
         if row is not None:
+            # Kept even when stale, as the fallback if the owned printing can't be fetched.
             out[name_key] = _row_to_card_out(row)
-        else:
+        wanted = _identifier(name_by_key[name_key]).get("id")
+        if row is None or (wanted and row["scryfall_id"] != wanted):
             missing.append(name_key)
 
     for i in range(0, len(missing), 75):
@@ -172,7 +190,7 @@ def get_cards_bulk(names: list[str]) -> dict:
         try:
             res = requests.post(
                 f"{SCRYFALL_BASE}/cards/collection",
-                json={"identifiers": [{"name": name_by_key[n]} for n in batch]},
+                json={"identifiers": [_identifier(name_by_key[n]) for n in batch]},
                 headers=REQUEST_HEADERS,
                 timeout=HTTP_TIMEOUT,
             )
@@ -197,9 +215,10 @@ def get_cards_bulk(names: list[str]) -> dict:
         if name_key in out:
             continue
         try:
+            owned_id = _identifier(name_by_key[name_key]).get("id")
             res = requests.get(
-                f"{SCRYFALL_BASE}/cards/named",
-                params={"fuzzy": name_by_key[name_key]},
+                f"{SCRYFALL_BASE}/cards/{owned_id or 'named'}",
+                params=None if owned_id else {"fuzzy": name_by_key[name_key]},
                 headers=REQUEST_HEADERS,
                 timeout=HTTP_TIMEOUT,
             )
@@ -227,7 +246,7 @@ def refresh_cards(names: list[str]) -> list[dict]:
         try:
             res = requests.post(
                 f"{SCRYFALL_BASE}/cards/collection",
-                json={"identifiers": [{"name": n} for n in batch]},
+                json={"identifiers": [_identifier(n) for n in batch]},
                 headers=REQUEST_HEADERS,
                 timeout=HTTP_TIMEOUT,
             )
