@@ -96,29 +96,13 @@ export function groupByTag(lines: DeckLine[], sortMode: SortMode = 'name'): [str
   return tagNames.map((tag) => [tag, sortLines(groups.get(tag)!, sortMode)])
 }
 
-export interface CurveBucket {
-  label: string
-  count: number
-}
-
-export function manaCurve(lines: DeckLine[]): CurveBucket[] {
-  const buckets = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ label: n === 7 ? '7+' : String(n), count: 0 }))
-  for (const line of lines) {
-    if (!line.card || categorize(line.card) === 'Land') continue
-    const cmc = line.card.cmc ?? 0
-    const idx = Math.min(Math.max(Math.round(cmc), 0), 7)
-    buckets[idx].count += line.qty
-  }
-  return buckets
-}
-
 export interface ColorBucket {
   label: string
   color: string
   count: number
 }
 
-const COLOR_META: Record<string, { label: string; color: string }> = {
+export const COLOR_META: Record<string, { label: string; color: string }> = {
   W: { label: 'White', color: '#f8f6d8' },
   U: { label: 'Blue', color: '#0e68ab' },
   B: { label: 'Black', color: '#3a3a3a' },

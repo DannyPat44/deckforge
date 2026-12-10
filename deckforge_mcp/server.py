@@ -33,13 +33,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from deckforge_shared import orders as order_store
 from deckforge_shared import tokens as token_tools
 from deckforge_shared.availability import _assembled_commitments
-from deckforge_shared.deck_context import context_issues, summarize_context
+from deckforge_shared.deck_context import summarize_context
 from deckforge_shared.decklist_text import (
     _normalize_commander,
     _primary_face,
     deck_to_arena_text,
     parse_decklist_text,
 )
+from deckforge_shared.game_changers import check_deck
+from deckforge_shared.mana_curve import curve_stats
 from deckforge_shared.moxfield import (
     MOXFIELD_API_BASE,
     _deck_from_moxfield_result,
@@ -1064,19 +1066,42 @@ def deck_list() -> list:
     return out
 
 
+def _context_report(deck: dict) -> dict:
+    issues = check_deck(deck)
+    return {"context_issues": issues} if issues else {}
+
+
+def _mana_curve(deck: dict) -> dict:
+    # By front face: Scryfall's batch lookup doesn't match "A // B" names.
+    names = [_primary_face(c["name"]) for c in deck.get("main", [])]
+    try:
+        cards = _scryfall_collection(names)
+    except requests.RequestException:
+        return {}
+    stats = curve_stats(deck, {_primary_face(name).lower(): card for name, card in cards.items()})
+    return {"mana_curve": stats} if stats else {}
+
+
 @mcp.tool()
 def deck_context(name: str) -> dict:
     """
     Returns a deck's full context (plan, wincons, rules) without its card list.
-    This is the text deck_get and deck_save call "theme".
+    This is the text deck_get and deck_save call "theme". context_issues, when
+    present, lists what needs fixing: tell the person, and offer to update it.
+    mana_curve is computed from the current cards.
     """
-    return {"name": name, "context": _load_deck_raw(name).get("theme") or ""}
+    deck = _load_deck_raw(name)
+    return {"name": name, "context": deck.get("theme") or "", **_context_report(deck), **_mana_curve(deck)}
 
 
 @mcp.tool()
 def deck_get(name: str) -> dict:
-    """Returns the full saved deck: mainboard, sideboard, theme, and any per-card tags."""
-    return _load_deck_raw(name)
+    """
+    Returns the full saved deck: mainboard, sideboard, theme, and any per-card tags.
+    context_issues, when present, lists what its theme needs fixed.
+    """
+    deck = _load_deck_raw(name)
+    return {**deck, **_context_report(deck)}
 
 
 @mcp.tool()
@@ -1112,8 +1137,9 @@ def deck_save(
 
     theme is the deck's context. A new or changed one must follow the deck
     context format (one-sentence summary, then optional WINCONS, COMBOS,
-    RULES, SYNERGIES, IMPROVEMENTS and LIMITS lists); otherwise nothing is saved and the
-    error lists what to fix. Fix the text and retry. Pass
+    RULES, SYNERGIES, CURVE, IMPROVEMENTS and LIMITS lists); otherwise nothing is saved and the
+    error lists what to fix. Look up every card it names before writing it.
+    Fix the text and retry. Pass
     allow_invalid_context=True only when the person asks to skip the check.
     """
     existing = {}
@@ -1147,15 +1173,16 @@ def deck_save(
         # commander, so a tags-only save can't quietly unbuild a deck.
         deck["assembled"] = existing["assembled"]
     if deck["theme"] != existing.get("theme", "") and not allow_invalid_context:
-        issues = context_issues(deck["theme"], deck)
+        issues = check_deck(deck)
         if issues:
-            raise ValueError("Deck not saved: its context breaks the format.\n- " + "\n- ".join(issues))
+            raise ValueError("Deck not saved: its context needs fixing.\n- " + "\n- ".join(issues))
     _save_deck_raw(name, deck)
     return {
         "saved": name,
         "main_count": sum(c["qty"] for c in deck["main"]),
         "commander": deck.get("commander"),
         "assembled": bool(deck.get("assembled")),
+        **_context_report(deck),
     }
 
 

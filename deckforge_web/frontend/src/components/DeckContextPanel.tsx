@@ -4,6 +4,7 @@ import { parseContext, summarizeContext } from '../lib/deckContext'
 
 interface Props {
   value: string
+  issues: string[]
   onSave: (text: string, allowInvalid: boolean) => Promise<void>
 }
 
@@ -21,13 +22,16 @@ RULES:
 SYNERGIES:
 - Card + Card: what to do or avoid.
 
+CURVE:
+- Area: what the curve needs and why.
+
 IMPROVEMENTS:
 - Area: what is weak and how to fix it.
 
 LIMITS:
 - Bracket, Game Changers and combo policy.`
 
-export default function DeckContextPanel({ value, onSave }: Props) {
+export default function DeckContextPanel({ value, issues, onSave }: Props) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
@@ -68,6 +72,11 @@ export default function DeckContextPanel({ value, onSave }: Props) {
           {open || editing ? '▾' : '▸'} Deck context
         </button>
         {!open && !editing && <span className="deck-context-summary">{summarizeContext(value)}</span>}
+        {issues.length > 0 && (
+          <span className="deck-context-flag" data-tip={issues.join(' ')}>
+            Needs update
+          </span>
+        )}
         <span className="deck-context-actions">
           {editing ? (
             <>
@@ -108,6 +117,14 @@ export default function DeckContextPanel({ value, onSave }: Props) {
       )}
       {open && !editing && (
         <div className="deck-context-body">
+          {issues.length > 0 && (
+            <div className="deck-context-problem">
+              <div>
+                <strong>Needs update</strong>
+                <p>{issues.join('\n')}</p>
+              </div>
+            </div>
+          )}
           {value.trim() ? <ContextBody text={value} /> : <p className="empty-hint">No deck context yet.</p>}
         </div>
       )}

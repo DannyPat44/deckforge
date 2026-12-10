@@ -6,8 +6,9 @@ from fastapi.responses import PlainTextResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from deckforge_shared.availability import deck_availability
-from deckforge_shared.deck_context import context_issues
-from deckforge_shared.decklist_text import deck_to_arena_text, parse_decklist_text
+from deckforge_shared.decklist_text import _primary_face, deck_to_arena_text, parse_decklist_text
+from deckforge_shared.game_changers import check_deck
+from deckforge_shared.mana_curve import curve_stats
 from deckforge_shared.moxfield import (
     _deck_from_moxfield_result,
     _fetch_moxfield_deck,
@@ -69,6 +70,19 @@ def _to_lines(entries: list, cards_by_key: dict) -> list[DeckLineOut]:
     return lines
 
 
+def _deck_out(name: str, deck: dict) -> DeckOut:
+    cards_by_key = cache.get_cards_bulk(_card_names(deck))
+    return DeckOut(
+        name=deck.get("name", name),
+        theme=deck.get("theme", ""),
+        commander=deck.get("commander"),
+        assembled=bool(deck.get("assembled")),
+        main=_to_lines(deck.get("main", []), cards_by_key),
+        side=_to_lines(deck.get("side", []), cards_by_key),
+        context_issues=check_deck(deck),
+    )
+
+
 @router.get("/decks", response_model=list[DeckSummary])
 def list_decks() -> list[DeckSummary]:
     out = []
@@ -101,15 +115,7 @@ def get_deck(name: str) -> DeckOut:
         deck = _load_deck_raw(name)
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
-    cards_by_key = cache.get_cards_bulk(_card_names(deck))
-    return DeckOut(
-        name=deck.get("name", name),
-        theme=deck.get("theme", ""),
-        commander=deck.get("commander"),
-        assembled=bool(deck.get("assembled")),
-        main=_to_lines(deck.get("main", []), cards_by_key),
-        side=_to_lines(deck.get("side", []), cards_by_key),
-    )
+    return _deck_out(name, deck)
 
 
 @router.get("/decks/{name}/availability")
@@ -119,6 +125,16 @@ def get_availability(name: str) -> dict[str, dict[str, dict[str, str]]]:
         return deck_availability(name)
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
+
+
+@router.get("/decks/{name}/curve")
+def get_curve(name: str) -> dict | None:
+    try:
+        deck = _load_deck_raw(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
+    cards = cache.get_cards_bulk([c["name"] for c in deck.get("main", [])])
+    return curve_stats(deck, {_primary_face(key): card for key, card in cards.items()})
 
 
 @router.put("/decks/{name}", response_model=DeckSummary)
@@ -135,7 +151,7 @@ def save_deck(name: str, payload: DeckSaveIn) -> DeckSummary:
         "commander": payload.commander,
     }
     if payload.theme != existing.get("theme", "") and not payload.allow_invalid_context:
-        issues = context_issues(payload.theme, deck)
+        issues = check_deck(deck)
         if issues:
             raise HTTPException(status_code=422, detail="\n".join(issues))
     _apply_assembled(deck, payload.assembled, existing)
@@ -146,6 +162,7 @@ def save_deck(name: str, payload: DeckSaveIn) -> DeckSummary:
         main_count=sum(c["qty"] for c in deck["main"]),
         side_count=sum(c["qty"] for c in deck["side"]),
         assembled=bool(deck.get("assembled")),
+        context_issues=check_deck(deck),
     )
 
 
@@ -170,15 +187,7 @@ def refresh_deck(name: str) -> DeckOut:
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
     cache.refresh_cards(_card_names(deck))
-    cards_by_key = cache.get_cards_bulk(_card_names(deck))
-    return DeckOut(
-        name=deck.get("name", name),
-        theme=deck.get("theme", ""),
-        commander=deck.get("commander"),
-        assembled=bool(deck.get("assembled")),
-        main=_to_lines(deck.get("main", []), cards_by_key),
-        side=_to_lines(deck.get("side", []), cards_by_key),
-    )
+    return _deck_out(name, deck)
 
 
 @router.post("/decks/import", response_model=DeckOut, status_code=201)
@@ -189,13 +198,7 @@ def import_new_deck(payload: DeckImportCreateIn) -> DeckOut:
     parsed = parse_decklist_text(payload.text)
     deck = {"name": payload.name, "main": parsed["main"], "side": parsed["side"], "theme": ""}
     _save_deck_raw(payload.name, deck)
-    cards_by_key = cache.get_cards_bulk(_card_names(deck))
-    return DeckOut(
-        name=payload.name,
-        theme="",
-        main=_to_lines(deck["main"], cards_by_key),
-        side=_to_lines(deck["side"], cards_by_key),
-    )
+    return _deck_out(payload.name, deck)
 
 
 def _moxfield_or_http_error(url: str) -> dict:
@@ -237,15 +240,7 @@ def import_new_deck_from_moxfield(payload: DeckMoxfieldImportCreateIn) -> DeckOu
     deck = _deck_from_moxfield_result(result, payload.name)
     _save_deck_raw(payload.name, deck)
     set_deck_moxfield_id(payload.name, result.get("moxfield_id") or _moxfield_id_from(payload.url))
-    cards_by_key = cache.get_cards_bulk(_card_names(deck))
-    return DeckOut(
-        name=payload.name,
-        theme=deck.get("theme", ""),
-        commander=deck.get("commander"),
-        assembled=bool(deck.get("assembled")),
-        main=_to_lines(deck["main"], cards_by_key),
-        side=_to_lines(deck["side"], cards_by_key),
-    )
+    return _deck_out(payload.name, deck)
 
 
 @router.put("/decks/{name}/import-moxfield", response_model=DeckOut)
@@ -262,15 +257,7 @@ def import_replace_deck_from_moxfield(name: str, payload: DeckMoxfieldImportRepl
     carry_forward_on_import(existing, deck)
     _save_deck_raw(name, deck)
     set_deck_moxfield_id(name, result.get("moxfield_id") or _moxfield_id_from(payload.url))
-    cards_by_key = cache.get_cards_bulk(_card_names(deck))
-    return DeckOut(
-        name=name,
-        theme=deck.get("theme", ""),
-        commander=deck.get("commander"),
-        assembled=bool(deck.get("assembled")),
-        main=_to_lines(deck["main"], cards_by_key),
-        side=_to_lines(deck["side"], cards_by_key),
-    )
+    return _deck_out(name, deck)
 
 
 @router.put("/decks/{name}/import", response_model=DeckOut)
@@ -294,15 +281,7 @@ def import_replace_deck(name: str, payload: DeckImportReplaceIn) -> DeckOut:
     # tag on it -- matched back by card name, not by list position.
     carry_forward_on_import(existing, deck)
     _save_deck_raw(name, deck)
-    cards_by_key = cache.get_cards_bulk(_card_names(deck))
-    return DeckOut(
-        name=name,
-        theme=deck["theme"],
-        commander=deck.get("commander"),
-        assembled=bool(deck.get("assembled")),
-        main=_to_lines(deck["main"], cards_by_key),
-        side=_to_lines(deck["side"], cards_by_key),
-    )
+    return _deck_out(name, deck)
 
 
 @router.get("/decks/{name}/export")

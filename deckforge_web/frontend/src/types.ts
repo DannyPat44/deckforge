@@ -45,6 +45,7 @@ export interface Deck {
   assembled: boolean
   main: DeckLine[]
   side: DeckLine[]
+  context_issues: string[]
 }
 
 export interface DeckSummary {
@@ -53,6 +54,7 @@ export interface DeckSummary {
   main_count: number
   side_count: number
   assembled: boolean
+  context_issues: string[]
 }
 
 export type BoardName = 'main' | 'side'
@@ -65,6 +67,17 @@ export interface Availability {
 }
 
 export type DeckAvailability = Record<BoardName, Record<string, Availability>>
+
+export interface CurveStats {
+  lands: number
+  average_mana_value: number
+  median_mana_value: number
+  total_mana_value: number
+  by_mana_value: Record<string, { permanents: number; spells: number }>
+  colors: Record<string, { symbols: number; sources: number }>
+  average_by_tag: Record<string, number>
+  odds: Record<string, number>
+}
 
 export interface ClaudeCommandStatus {
   status: 'running' | 'done' | 'cancelled'

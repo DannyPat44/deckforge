@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import type { BoardName, Card, Deck, DeckAvailability, DeckLine } from '../types'
+import type { BoardName, Card, CurveStats, Deck, DeckAvailability, DeckLine } from '../types'
 import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
   exportDeckAndOpenMoxfield,
   getAvailability,
+  getCurve,
   getDeck,
   importReplaceDeck,
   importReplaceDeckFromMoxfield,
@@ -33,16 +34,20 @@ export default function DeckEditorView() {
   const [groupMode, setGroupMode] = usePersistedChoice<GroupMode>('deckforge.groupMode', GROUP_MODES, 'type')
   const [previewCard, setPreviewCard] = useState<Card | null>(null)
   const [availability, setAvailability] = useState<DeckAvailability | null>(null)
+  const [curve, setCurve] = useState<CurveStats | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
 
-  // The symbols are extra information: without them the deck still works.
-  const loadAvailability = useCallback(() => {
+  // The symbols and curve are extra information: without them the deck still works.
+  const loadDeckInfo = useCallback(() => {
     getAvailability(name)
       .then(setAvailability)
       .catch(() => setAvailability(null))
+    getCurve(name)
+      .then(setCurve)
+      .catch(() => setCurve(null))
   }, [name])
 
-  useEffect(loadAvailability, [loadAvailability])
+  useEffect(loadDeckInfo, [loadDeckInfo])
 
   useEffect(() => {
     let cancelled = false
@@ -64,11 +69,14 @@ export default function DeckEditorView() {
           theme: next.theme,
           commander: next.commander,
         })
-          .then(loadAvailability)
+          .then(({ context_issues }) => {
+            setDeck((prev) => (prev ? { ...prev, context_issues } : prev))
+            loadDeckInfo()
+          })
           .catch((e) => setError(e.message))
       }, 500)
     },
-    [name, loadAvailability],
+    [name, loadDeckInfo],
   )
 
   const update = (mutate: (d: Deck) => Deck) => {
@@ -178,7 +186,7 @@ export default function DeckEditorView() {
         assembled,
       })
       setDeck((prev) => (prev ? { ...prev, assembled: saved.assembled } : prev))
-      loadAvailability()
+      loadDeckInfo()
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -229,9 +237,9 @@ export default function DeckEditorView() {
         onExport={handleExport}
       />
 
-      <DeckContextPanel value={deck.theme} onSave={handleContextSave} />
+      <DeckContextPanel value={deck.theme} issues={deck.context_issues} onSave={handleContextSave} />
 
-      <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck).then(loadAvailability)} />
+      <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck).then(loadDeckInfo)} />
 
       {showImport && (
         <ImportModal
@@ -243,7 +251,7 @@ export default function DeckEditorView() {
               ? await importReplaceDeckFromMoxfield(name, url)
               : await importReplaceDeck(name, text!)
             setDeck(fresh)
-            loadAvailability()
+            loadDeckInfo()
           }}
         />
       )}
@@ -301,7 +309,7 @@ export default function DeckEditorView() {
           onTagsChange={handleTagsChange}
           onHoverCard={setPreviewCard}
         />
-        <DeckStatsSidebar mainboard={deck.main} previewCard={previewCard ?? commanderCard} />
+        <DeckStatsSidebar mainboard={deck.main} stats={curve} previewCard={previewCard ?? commanderCard} />
       </div>
     </div>
   )

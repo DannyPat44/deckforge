@@ -242,6 +242,9 @@ RULES:
 SYNERGIES:
 - Card + Card: what to do, or what doesn't work.
 
+CURVE:
+- Area: what the curve needs and why.
+
 IMPROVEMENTS:
 - Area: what is weak and how to fix it.
 
@@ -250,11 +253,21 @@ LIMITS:
 ```
 
 Only the summary is required: one sentence, 140 characters. Sections keep this
-order, and limits are 6, 5, 5, 4, 4 and 3 items. Aim for 200 words; the maximum is
+order, and limits are 6, 5, 5, 4, 3, 4 and 3 items. Aim for 200 words; the maximum is
 300. COMBOS lists every card that must be in play, and only mainboard cards.
 SYNERGIES is for non-obvious plays and common mistakes.
+CURVE is the judgment, not the numbers: which turns are crowded or empty, what
+the commander's cost and any discounts change. Read `mana_curve` from
+`deck_context` first; it is recomputed from the current cards, so a count typed
+into the context would go stale.
 IMPROVEMENTS says what the deck needs more or less of. The cards to cut or add
 are tags (`swap-out` and `swap-in`), not a list here.
+
+Before saving, look up every card the context names, even ones you know
+(`scryfall_search` takes several at once: `!"Card One" or !"Card Two"`), and
+check each claim against the text. When a tool returns `context_issues`, tell
+the person and offer to fix them. Game Changer and bracket claims are checked
+against Scryfall's list.
 
 `deck_save` rejects a new or changed context that breaks this and says why. Fix
 the text and retry. Pass `allow_invalid_context=True` only when the person asks

@@ -262,4 +262,6 @@ def test_deck_list_summary_is_empty_without_context(server):
 def test_deck_context_returns_the_full_text_without_cards(server):
     text = "Elves go wide. Then draw.\n\nWINCONS:\n1. Craterhoof"
     server.deck_save("A", CARDS, theme=text, allow_invalid_context=True)
-    assert server.deck_context("A") == {"name": "A", "context": text}
+    found = server.deck_context("A")
+    assert found["context"] == text
+    assert "main" not in found
