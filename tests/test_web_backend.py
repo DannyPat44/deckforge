@@ -69,6 +69,32 @@ def test_gui_autosave_without_the_field_keeps_the_flag(store, helpers):
     assert saved["commander"] == "Nelly Borca"
 
 
+CONTEXT = "Plan: drain.\n\nWINCONS:\n1. Crawler\n- note\n"
+
+
+def test_saving_deck_context_keeps_cards_tags_commander_assembled_and_link(store, helpers):
+    store._save_deck_raw("Nelly", {
+        "name": "Nelly", "theme": "old", "commander": "Nelly Borca", "assembled": True,
+        "main": [{"name": "Nelly Borca", "qty": 1, "tags": ["commander"]}],
+        "side": [{"name": "Sol Ring", "qty": 1, "tags": ["ramp"]}],
+    })
+    store.set_deck_moxfield_id("Nelly", "abc123")
+
+    routes.save_deck("Nelly", save_in(
+        main=[{"name": "Nelly Borca", "qty": 1, "tags": ["commander"]}],
+        side=[{"name": "Sol Ring", "qty": 1, "tags": ["ramp"]}],
+        theme=CONTEXT, commander="Nelly Borca",
+    ))
+
+    saved = helpers.read_deck("Nelly")
+    assert saved["theme"] == CONTEXT, "line breaks and list markers must survive"
+    assert saved["main"] == [{"name": "Nelly Borca", "qty": 1, "tags": ["commander"]}]
+    assert saved["side"] == [{"name": "Sol Ring", "qty": 1, "tags": ["ramp"]}]
+    assert saved["commander"] == "Nelly Borca"
+    assert saved["assembled"] is True
+    assert store.deck_moxfield_id("Nelly") == "abc123"
+
+
 def test_assembled_false_from_the_api_clears_it(store, helpers):
     store._save_deck_raw("Nelly", {"name": "Nelly", "main": [], "side": [], "theme": "",
                                    "assembled": True})

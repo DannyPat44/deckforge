@@ -100,6 +100,14 @@
   border-color: var(--accent);
 }
 
+.deck-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .deck-theme {
   opacity: 0.6;
   font-size: 14px;
@@ -116,11 +124,82 @@
 }
 
 .deck-row-right {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 16px;
   font-size: 14px;
   opacity: 0.8;
+}
+
+/* Deck context */
+.deck-context {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.deck-context-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.deck-context-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.6;
+  font-size: 14px;
+}
+
+.deck-context-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.deck-context-body {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.deck-context-body p {
+  white-space: pre-line;
+  margin: 6px 0;
+}
+
+.deck-context-body h4 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.deck-context-body ul,
+.deck-context-body ol {
+  margin: 4px 0;
+  padding-left: 22px;
+  text-align: left;
+}
+
+.deck-context-editor {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40vh;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg, var(--surface));
+  color: var(--text-h);
+  font: inherit;
+  resize: vertical;
 }
 
 /* Deck editor */
