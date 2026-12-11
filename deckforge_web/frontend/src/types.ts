@@ -20,6 +20,8 @@ export interface Card {
   fetched_at: string
   price_updated_at: string
   image_url: string | null
+  // Only on cards with a different card on the back.
+  back_image_url: string | null
 }
 
 export interface DeckCard {

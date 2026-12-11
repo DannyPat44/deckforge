@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
@@ -17,11 +19,14 @@ def search_cards(q: str, limit: int = 20) -> dict:
 # :path, because double-faced names contain " // "; the image route goes first
 # or the bare one would swallow it.
 @router.get("/cards/{name:path}/image")
-def get_card_image(name: str) -> FileResponse:
+def get_card_image(name: str, face: Literal["front", "back"] = "front") -> FileResponse:
     card = cache.get_card_cached(name)
-    if card is None or not card.get("local_image_path"):
+    filename = None
+    if card is not None:
+        filename = cache.back_image(card) if face == "back" else card.get("local_image_path")
+    if not filename:
         raise HTTPException(status_code=404, detail=f"No image available for '{name}'.")
-    path = IMAGES_DIR / card["local_image_path"]
+    path = IMAGES_DIR / filename
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"No image available for '{name}'.")
     return FileResponse(path, media_type="image/jpeg")

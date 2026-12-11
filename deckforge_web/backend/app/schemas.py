@@ -27,6 +27,7 @@ class CardOut(BaseModel):
     fetched_at: str
     price_updated_at: str
     image_url: str | None = None
+    back_image_url: str | None = None
 
 
 class DeckCardIn(BaseModel):

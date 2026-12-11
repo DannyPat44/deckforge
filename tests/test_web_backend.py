@@ -470,3 +470,27 @@ def test_cards_cached_before_layouts_were_stored_are_fetched_again(monkeypatch):
     cards = cache.get_cards_bulk(["A // B", "Plain"])
     assert posted == [[{"name": "A // B"}]]
     assert cards["a // b"]["layout"] == "transform"
+
+
+# ==========================================================================
+# two-sided cards
+# ==========================================================================
+@pytest.mark.parametrize("layout, flips", [("modal_dfc", True), ("transform", True),
+                                           ("adventure", False), ("normal", False), (None, False)])
+def test_only_two_sided_cards_have_a_back_image(monkeypatch, layout, flips):
+    from app import cache
+
+    front = "https://img.example/normal/front/a/b/x.jpg"
+    downloaded = []
+
+    def download(name_key, scryfall_id, url):
+        downloaded.append(url)
+        return "file.jpg" if url else None
+
+    monkeypatch.setattr(cache, "_download_image", download)
+    card = cache._upsert_card({"name": "A // B", "scryfall_id": "x", "image_url": front, "layout": layout})
+    assert downloaded == [front], "the back is only fetched when someone flips the card"
+    assert (card["back_image_url"] == f"{card['image_url']}&face=back") is flips
+    assert bool(cache.back_image(card)) is flips
+    if flips:
+        assert downloaded[-1] == front.replace("/front/", "/back/")

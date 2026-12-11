@@ -30,6 +30,7 @@ from .db import IMAGES_DIR, SYMBOLS_DIR, get_conn
 
 SAFE_RE = re.compile(r"[^a-zA-Z0-9_\-]+")
 HTTP_TIMEOUT = 15
+TWO_SIDED_LAYOUTS = {"modal_dfc", "transform"}
 
 
 def _now() -> str:
@@ -75,6 +76,7 @@ def _row_to_card_out(row: sqlite3.Row) -> dict:
         if d.get("local_image_path")
         else None
     )
+    d["back_image_url"] = f"{d['image_url']}&face=back" if d["image_url"] and _back_url(d) else None
     owned = _owned().get(_card_key(d["name"]))
     if owned and owned.foil and owned.scryfall_id == d["scryfall_id"] and d["price_usd_foil"]:
         d["price_usd"] = d["price_usd_foil"]
@@ -95,6 +97,19 @@ def _download_image(name_key: str, scryfall_id: str | None, url: str | None) -> 
         return filename
     except requests.RequestException:
         return None
+
+
+def _back_url(card: dict) -> str | None:
+    """Scryfall keeps a card's two sides at the same path, apart from the side's name."""
+    front = card["scryfall_image_url"] or ""
+    if card["layout"] not in TWO_SIDED_LAYOUTS or "/front/" not in front:
+        return None
+    return front.replace("/front/", "/back/")
+
+
+def back_image(card: dict) -> str | None:
+    """The filename of a two-sided card's back, downloaded the first time it's asked for."""
+    return _download_image(f"{card['name_key']}_back", card["scryfall_id"], _back_url(card))
 
 
 def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
