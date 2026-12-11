@@ -30,7 +30,7 @@ interface Props {
   onRemove: (name: string) => void
   onUncut: (name: string) => void
   onTagsChange: (name: string, tags: string[]) => void
-  onHoverCard: (card: Card | null) => void
+  onHoverCard: (card: Card | null, replacement?: Card | null) => void
 }
 
 export default function ConsideringPanel({
@@ -106,6 +106,7 @@ export default function ConsideringPanel({
           line={line}
           className={rowClass(row)}
           partner={partner}
+          replacement={match?.replacement.card}
           sortMode={sortMode}
           source={board === 'side' ? availability?.side[line.name] : undefined}
           onClick={() => handleClick(row)}
@@ -206,15 +207,27 @@ interface ChoiceProps {
   line: DeckLine
   className: string
   partner?: string
+  replacement?: Card | null
   sortMode: SortMode
   source?: Availability
   removeLabel: string
   onClick: () => void
   onRemove: () => void
-  onHover: (card: Card | null) => void
+  onHover: Props['onHoverCard']
 }
 
-function CardChoice({ line, className, partner, sortMode, source, removeLabel, onClick, onRemove, onHover }: ChoiceProps) {
+function CardChoice({
+  line,
+  className,
+  partner,
+  replacement,
+  sortMode,
+  source,
+  removeLabel,
+  onClick,
+  onRemove,
+  onHover,
+}: ChoiceProps) {
   return (
     <div className={`card-choice ${className}`}>
       {source && <AvailabilityIcon availability={source} />}
@@ -222,7 +235,7 @@ function CardChoice({ line, className, partner, sortMode, source, removeLabel, o
         className="card-choice-pick"
         aria-pressed={className === 'selected'}
         onClick={onClick}
-        onMouseEnter={() => onHover(line.card)}
+        onMouseEnter={() => onHover(line.card, replacement)}
         onMouseLeave={() => onHover(null)}
       >
         <span className="card-choice-name">

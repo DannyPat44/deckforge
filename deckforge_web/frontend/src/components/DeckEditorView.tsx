@@ -25,7 +25,7 @@ import DeckContextPanel from './DeckContextPanel'
 import { AvailabilityLegend } from './AvailabilityIcon'
 import DeckHeader from './DeckHeader'
 import ConsideringPanel from './ConsideringPanel'
-import HoverPreview from './HoverPreview'
+import HoverPreview, { type Preview } from './HoverPreview'
 
 export default function DeckEditorView() {
   const { name = '' } = useParams()
@@ -47,7 +47,9 @@ export default function DeckEditorView() {
     setPanelMoved(true)
     setPanel(open ? 'open' : 'closed')
   }
-  const [previewCard, setPreviewCard] = useState<Card | null>(null)
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const handleHover = (card: Card | null, replacement?: Card | null) =>
+    setPreview(card && { card, replacement })
   const [availability, setAvailability] = useState<DeckAvailability | null>(null)
   const [curve, setCurve] = useState<CurveStats | null>(null)
   // The symbols and curve are extra information: without them the deck still works.
@@ -265,7 +267,7 @@ export default function DeckEditorView() {
           onMove={handleMove}
           onTagsChange={handleTagsChange}
           onSetCommander={handleSetCommander}
-          onHoverCard={setPreviewCard}
+          onHoverCard={handleHover}
         />
         <ConsideringPanel
           deck={deck}
@@ -286,7 +288,7 @@ export default function DeckEditorView() {
             handleTagsChange('main', cardName, tags.filter((t) => t !== SWAP_OUT))
           }}
           onTagsChange={(cardName, tags) => handleTagsChange('side', cardName, tags)}
-          onHoverCard={setPreviewCard}
+          onHoverCard={handleHover}
         />
       </div>
       {panel === 'closed' && (
@@ -299,7 +301,7 @@ export default function DeckEditorView() {
           {cutCount > 0 && ` · ${cutCount} ${cutCount === 1 ? 'cut' : 'cuts'}`}
         </button>
       )}
-      <HoverPreview card={previewCard} />
+      <HoverPreview preview={preview} />
     </div>
   )
 }

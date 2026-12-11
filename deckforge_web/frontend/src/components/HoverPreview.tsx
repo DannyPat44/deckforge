@@ -5,8 +5,14 @@ import CardImage from './CardImage'
 const GAP = 24
 const MARGIN = 8
 
-/** The hovered card's price and pictures of its sides, next to the pointer and kept inside the window. */
-export default function HoverPreview({ card }: { card: Card | null }) {
+export interface Preview {
+  card: Card
+  // What would take the card's place, if it's being cut.
+  replacement?: Card | null
+}
+
+/** Pictures and prices of the hovered card and its replacement, next to the pointer. */
+export default function HoverPreview({ preview: shown }: { preview: Preview | null }) {
   const preview = useRef<HTMLDivElement>(null)
   const pointer = useRef({ x: 0, y: 0 })
 
@@ -27,16 +33,21 @@ export default function HoverPreview({ card }: { card: Card | null }) {
     place()
     window.addEventListener('mousemove', follow)
     return () => window.removeEventListener('mousemove', follow)
-  }, [card])
+  }, [shown])
 
-  if (!card?.image_url) return null
+  const cards = [shown?.card, shown?.replacement].flatMap((c) => (c?.image_url ? [{ ...c, image_url: c.image_url }] : []))
+  if (cards.length === 0) return null
   return (
-    <div ref={preview} key={card.image_url} className="hover-preview">
-      <div className="hover-preview-sides">
-        <CardImage card={card} src={card.image_url} />
-        {card.back_image_url && <CardImage card={card} src={card.back_image_url} />}
-      </div>
-      {card.price_usd && <span className="hover-preview-price">${card.price_usd}</span>}
+    <div ref={preview} key={cards[0].name_key} className="hover-preview">
+      {cards.map((card) => (
+        <div className="hover-preview-card" key={card.name_key}>
+          <div className="hover-preview-sides">
+            <CardImage card={card} src={card.image_url} />
+            {card.back_image_url && <CardImage card={card} src={card.back_image_url} />}
+          </div>
+          {card.price_usd && <span className="hover-preview-price">${card.price_usd}</span>}
+        </div>
+      ))}
     </div>
   )
 }

@@ -566,8 +566,27 @@
   top: 0;
   left: 0;
   z-index: 50;
+  display: flex;
   pointer-events: none;
   animation: hover-preview-in 0.1s 0.15s backwards;
+}
+
+.hover-preview-card + .hover-preview-card {
+  position: relative;
+  margin-left: 48px;
+}
+
+.hover-preview-card + .hover-preview-card::before {
+  content: '→';
+  position: absolute;
+  right: 100%;
+  width: 48px;
+  color: var(--accent);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 350px;
+  text-align: center;
+  text-shadow: 0 0 8px var(--surface), 0 0 8px var(--surface);
 }
 
 .hover-preview-sides {
