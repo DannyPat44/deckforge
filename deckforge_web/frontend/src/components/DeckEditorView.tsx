@@ -259,29 +259,28 @@ export default function DeckEditorView() {
 
       <DeckAnalysis mainboard={deck.main} stats={curve} />
 
-      <div className="deck-view-controls">
-        <AvailabilityLegend />
-        <select
-          value={groupMode}
-          onChange={(e) => setGroupMode(e.target.value as GroupMode)}
-          aria-label="Group cards by"
-        >
-          <option value="type">Group: Type</option>
-          <option value="tag">Group: Tag</option>
-        </select>
-        <select
-          value={sortMode}
-          onChange={(e) => setSortMode(e.target.value as SortMode)}
-          aria-label="Sort cards by"
-        >
-          <option value="name">Sort: Name</option>
-          <option value="cmc">Sort: Mana Value</option>
-          <option value="type">Sort: Type</option>
-          <option value="price">Sort: Price</option>
-        </select>
-      </div>
-
       <div className="deck-columns">
+        <div className="deck-view-controls">
+          <select
+            value={groupMode}
+            onChange={(e) => setGroupMode(e.target.value as GroupMode)}
+            aria-label="Group cards by"
+          >
+            <option value="type">Group: Type</option>
+            <option value="tag">Group: Tag</option>
+          </select>
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as SortMode)}
+            aria-label="Sort cards by"
+          >
+            <option value="name">Sort: Name</option>
+            <option value="cmc">Sort: Mana Value</option>
+            <option value="type">Sort: Type</option>
+            <option value="price">Sort: Price</option>
+          </select>
+          <AvailabilityLegend />
+        </div>
         <DeckColumn
           title="Mainboard"
           board="main"

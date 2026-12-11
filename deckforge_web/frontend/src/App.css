@@ -376,12 +376,11 @@
 }
 
 .deck-view-controls {
+  grid-area: controls;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
 .theme-input {
@@ -415,7 +414,7 @@
 .deck-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  grid-template-areas: 'main preview' 'side preview';
+  grid-template-areas: 'controls preview' 'main preview' 'side preview';
   gap: 24px;
   align-items: start;
 }
@@ -439,8 +438,8 @@
 
 @media (max-width: 900px) {
   .deck-columns {
-    grid-template-columns: 1fr;
-    grid-template-areas: 'main' 'side' 'preview';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'controls' 'main' 'side' 'preview';
   }
 }
 
@@ -803,7 +802,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  margin: 0 auto 0 0;
+  margin: 0 0 0 auto;
   padding: 0;
   list-style: none;
   font-size: 12px;
