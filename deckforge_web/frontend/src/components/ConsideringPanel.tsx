@@ -229,13 +229,13 @@ function CardChoice({ line, className, partner, sortMode, source, removeLabel, o
           {line.qty > 1 && `${line.qty}× `}
           {shortName(line)}
         </span>
-        {partner && <span className="card-choice-partner">{partner}</span>}
       </button>
+      <CopyNameButton name={line.name} />
+      {partner && <span className="card-choice-partner">{partner}</span>}
       {sortMode === 'cmc' && <ManaCost cost={line.card?.mana_cost} className="card-choice-value" />}
       {sortMode === 'price' && line.card?.price_usd && (
         <span className="card-choice-value">${line.card.price_usd}</span>
       )}
-      <CopyNameButton name={line.name} />
       <button
         className="card-choice-remove"
         onClick={onRemove}

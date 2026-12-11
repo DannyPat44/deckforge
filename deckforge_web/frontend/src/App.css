@@ -360,6 +360,7 @@
 }
 
 .card-choice {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -370,7 +371,6 @@
 
 .card-choice-pick {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 7px;
   min-width: 0;
@@ -380,6 +380,27 @@
   color: var(--text-h);
   font-size: 14px;
   text-align: left;
+}
+
+/* Clicking anywhere on the row picks the card, except on its other controls. */
+.card-choice-pick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.card-choice > :not(.card-choice-pick, .card-choice-partner) {
+  position: relative;
+  z-index: 1;
+}
+
+.card-choice-value,
+.card-choice-remove {
+  margin-left: auto;
+}
+
+.card-choice-value + .card-choice-remove {
+  margin-left: 0;
 }
 
 .card-choice-value {
@@ -410,6 +431,7 @@
 }
 
 .card-choice-partner {
+  flex-shrink: 1000;
   min-width: 0;
   overflow: hidden;
   color: var(--accent);
