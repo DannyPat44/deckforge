@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Availability, BoardName, Card, Deck, DeckAvailability, DeckLine, Swap, SwapAction } from '../types'
 import { planSwaps, NO_JOB, type JobGroup } from '../lib/swaps'
 import AvailabilityIcon from './AvailabilityIcon'
@@ -12,6 +12,8 @@ export interface Selection {
 
 interface Props {
   deck: Deck
+  scrollIntoView: boolean
+  onHide: () => void
   availability: DeckAvailability | null
   onAction: (action: SwapAction) => Promise<boolean>
   onDiscuss: (draft: string) => void
@@ -25,6 +27,8 @@ interface Props {
 
 export default function ConsideringPanel({
   deck,
+  scrollIntoView,
+  onHide,
   availability,
   onAction,
   onDiscuss,
@@ -38,6 +42,12 @@ export default function ConsideringPanel({
   const [selected, setSelected] = useState<Selection | null>(null)
   // The cut whose current replacement is being changed.
   const [repairing, setRepairing] = useState<string | null>(null)
+  const header = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (scrollIntoView) header.current?.scrollIntoView({ block: 'nearest' })
+  }, [scrollIntoView])
+
   const { cuts, pairs, groups, rejected } = planSwaps(deck)
 
   const pairOf = ({ board, name }: Selection) =>
@@ -99,7 +109,7 @@ export default function ConsideringPanel({
 
   return (
     <section className={`considering ${picking ? 'picking' : ''}`}>
-      <header className="considering-header">
+      <header className="considering-header" ref={header}>
         <h3>
           Considering <span className="deck-column-count">({total})</span>
         </h3>
@@ -107,6 +117,9 @@ export default function ConsideringPanel({
           {cuts.length} {cuts.length === 1 ? 'cut' : 'cuts'}
           {cuts.length > pairs.length && ` · ${cuts.length - pairs.length} without a replacement`}
         </span>
+        <button className="link-button considering-hide" onClick={onHide} aria-expanded>
+          Hide ›
+        </button>
         <CardSearchBar onAdd={onAdd} placeholder="Add a card to consider…" />
       </header>
 

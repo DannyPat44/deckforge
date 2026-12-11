@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { BoardName, Card, CurveStats, Deck, DeckAvailability, DeckLine, SwapAction } from '../types'
 import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
-import { SWAP_OUT } from '../lib/swaps'
+import { isCut, SWAP_OUT } from '../lib/swaps'
 import { useDeck } from '../lib/useDeck'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
@@ -37,6 +37,8 @@ export default function DeckEditorView() {
   const [savingAssembled, setSavingAssembled] = useState(false)
   const [sortMode, setSortMode] = usePersistedChoice<SortMode>('deckforge.sortMode', SORT_MODES, 'name')
   const [groupMode, setGroupMode] = usePersistedChoice<GroupMode>('deckforge.groupMode', GROUP_MODES, 'type')
+  const [panel, setPanel] = usePersistedChoice('deckforge.considering', ['open', 'closed'] as const, 'closed')
+  const openedByClick = useRef(false)
   const [previewCard, setPreviewCard] = useState<Card | null>(null)
   const [availability, setAvailability] = useState<DeckAvailability | null>(null)
   const [curve, setCurve] = useState<CurveStats | null>(null)
@@ -171,10 +173,11 @@ export default function DeckEditorView() {
   if (error) return <p className="error">{error}</p>
   if (!deck) return <p>Loading…</p>
 
+  const cutCount = deck.main.filter(isCut).length
   const commanderCard = deck.main.find((l) => l.name === deck.commander)?.card ?? null
 
   return (
-    <div className="deck-editor">
+    <div className={`deck-editor ${panel === 'open' ? 'considering-open' : ''}`}>
       <DeckHeader
         deck={deck}
         commander={commanderCard}
@@ -254,22 +257,39 @@ export default function DeckEditorView() {
           onSetCommander={handleSetCommander}
           onHoverCard={setPreviewCard}
         />
-        <ConsideringPanel
-          deck={deck}
-          availability={availability}
-          onAction={handleSwap}
-          onDiscuss={(text) => setChatDraft({ text })}
-          onAdd={(card) => handleAdd('side', card)}
-          onMoveToDeck={(cardName) => handleMove('side', cardName)}
-          onRemove={(cardName) => handleRemove('side', cardName)}
-          onUncut={(cardName) => {
-            const tags = deck.main.find((l) => l.name === cardName)?.tags ?? []
-            handleTagsChange('main', cardName, tags.filter((t) => t !== SWAP_OUT))
-          }}
-          onTagsChange={(cardName, tags) => handleTagsChange('side', cardName, tags)}
-          onHoverCard={setPreviewCard}
-        />
+        {panel === 'open' && (
+          <ConsideringPanel
+            deck={deck}
+            scrollIntoView={openedByClick.current}
+            onHide={() => setPanel('closed')}
+            availability={availability}
+            onAction={handleSwap}
+            onDiscuss={(text) => setChatDraft({ text })}
+            onAdd={(card) => handleAdd('side', card)}
+            onMoveToDeck={(cardName) => handleMove('side', cardName)}
+            onRemove={(cardName) => handleRemove('side', cardName)}
+            onUncut={(cardName) => {
+              const tags = deck.main.find((l) => l.name === cardName)?.tags ?? []
+              handleTagsChange('main', cardName, tags.filter((t) => t !== SWAP_OUT))
+            }}
+            onTagsChange={(cardName, tags) => handleTagsChange('side', cardName, tags)}
+            onHoverCard={setPreviewCard}
+          />
+        )}
       </div>
+      {panel === 'closed' && (
+        <button
+          className="considering-tab"
+          aria-expanded={false}
+          onClick={() => {
+            openedByClick.current = true
+            setPanel('open')
+          }}
+        >
+          ‹ Considering ({deck.side.reduce((sum, l) => sum + l.qty, 0)})
+          {cutCount > 0 && ` · ${cutCount} ${cutCount === 1 ? 'cut' : 'cuts'}`}
+        </button>
+      )}
       <HoverPreview card={previewCard} />
     </div>
   )
