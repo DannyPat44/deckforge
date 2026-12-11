@@ -253,12 +253,7 @@
 
 /* Considering */
 .considering {
-  position: sticky;
-  top: 16px;
   grid-area: side;
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 32px);
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -296,9 +291,6 @@
 }
 
 .considering-list {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden auto;
   padding: 0 14px 14px;
 }
 
@@ -341,31 +333,54 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  width: 100%;
-  padding: 4px 8px;
+  padding: 0 4px 0 8px;
   border: 1px solid transparent;
   border-radius: 6px;
+}
+
+.card-choice-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 4px 0;
+  border: none;
   background: none;
   color: var(--text-h);
   font-size: 14px;
   text-align: left;
 }
 
+.card-choice-remove {
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--danger);
+  font-size: 16px;
+  opacity: 0.4;
+}
+
+.card-choice:hover .card-choice-remove,
+.card-choice-remove:focus-visible {
+  opacity: 1;
+}
+
 .card-choice-name {
-  min-width: 0;
+  flex-shrink: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.card-choice-paired {
-  flex: 0 0 auto;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--accent-bg);
+.card-choice-partner {
+  min-width: 0;
+  overflow: hidden;
   color: var(--accent);
-  font-size: 11px;
-  line-height: 18px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .swap-kept {
@@ -384,6 +399,12 @@
 }
 
 .considering-detail {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  border-radius: 0 0 10px 10px;
+  background: var(--surface);
+  box-shadow: 0 -6px 16px rgb(0 0 0 / 10%);
   padding: 10px 14px 12px;
   border-top: 1px solid var(--border);
 }
@@ -698,10 +719,6 @@
     grid-template-rows: none;
   }
 
-  .considering {
-    position: static;
-    height: auto;
-  }
 }
 
 .deck-column-header h3 {

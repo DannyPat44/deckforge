@@ -16,7 +16,6 @@ interface Props {
   onPropose: (out: string, into: string) => void
   onChangePair: (out: string) => void
   onMoveToDeck: (name: string) => void
-  onRemove: (name: string) => void
   onTagsChange: (name: string, tags: string[]) => void
   onClose: () => void
 }
@@ -33,7 +32,6 @@ export default function ConsideringDetail({
   onPropose,
   onChangePair,
   onMoveToDeck,
-  onRemove,
   onTagsChange,
   onClose,
 }: Props) {
@@ -91,7 +89,7 @@ export default function ConsideringDetail({
           />
         </>
       )}
-      {!cutting && !pair && <p>Click a cut to pair it with this card.</p>}
+      {!cutting && !pair && <p>Click a cut to replace it with this card.</p>}
 
       {asking === null && (
         <div className="swap-actions">
@@ -115,7 +113,6 @@ export default function ConsideringDetail({
             <>
               <button onClick={() => onMoveToDeck(line.name)}>Add to deck</button>
               <button onClick={() => ask('tags')}>Edit tags</button>
-              <button onClick={() => onRemove(line.name)}>Remove</button>
             </>
           )}
           <button

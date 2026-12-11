@@ -18,6 +18,7 @@ interface Props {
   onAdd: (card: Card) => void
   onMoveToDeck: (name: string) => void
   onRemove: (name: string) => void
+  onUncut: (name: string) => void
   onTagsChange: (name: string, tags: string[]) => void
   onHoverCard: (card: Card | null) => void
 }
@@ -30,6 +31,7 @@ export default function ConsideringPanel({
   onAdd,
   onMoveToDeck,
   onRemove,
+  onUncut,
   onTagsChange,
   onHoverCard,
 }: Props) {
@@ -74,14 +76,22 @@ export default function ConsideringPanel({
   const list = (board: BoardName, lines: DeckLine[]) =>
     lines.map((line) => {
       const row = { board, name: line.name }
+      const match = pairOf(row)
+      const partner = match && (board === 'main' ? `→ ${shortName(match.replacement)}` : `for ${shortName(match.out)}`)
       return (
         <CardChoice
           key={line.name}
           line={line}
           className={rowClass(row)}
-          paired={!!pairOf(row)}
+          partner={partner}
           source={board === 'side' ? availability?.side[line.name] : undefined}
           onClick={() => handleClick(row)}
+          removeLabel={board === 'main' ? "Don't cut" : 'Stop considering'}
+          onRemove={() => {
+            select(null)
+            if (board === 'main') onUncut(line.name)
+            else onRemove(line.name)
+          }}
           onHover={onHoverCard}
         />
       )
@@ -94,7 +104,8 @@ export default function ConsideringPanel({
           Considering <span className="deck-column-count">({total})</span>
         </h3>
         <span className="considering-summary">
-          {cuts.length} {cuts.length === 1 ? 'cut' : 'cuts'} · {pairs.length} paired
+          {cuts.length} {cuts.length === 1 ? 'cut' : 'cuts'}
+          {cuts.length > pairs.length && ` · ${cuts.length - pairs.length} without a replacement`}
         </span>
         <CardSearchBar onAdd={onAdd} placeholder="Add a card to consider…" />
       </header>
@@ -138,7 +149,6 @@ export default function ConsideringPanel({
             setRepairing(out)
           }}
           onMoveToDeck={onMoveToDeck}
-          onRemove={onRemove}
           onTagsChange={onTagsChange}
           onClose={() => select(null)}
         />
@@ -146,6 +156,8 @@ export default function ConsideringPanel({
     </section>
   )
 }
+
+const shortName = (line: DeckLine) => line.name.split(' // ')[0]
 
 function JobCount({ group }: { group: JobGroup }) {
   if (group.job === NO_JOB) return null
@@ -165,30 +177,40 @@ function JobCount({ group }: { group: JobGroup }) {
 interface ChoiceProps {
   line: DeckLine
   className: string
-  paired: boolean
+  partner?: string
   source?: Availability
+  removeLabel: string
   onClick: () => void
+  onRemove: () => void
   onHover: (card: Card | null) => void
 }
 
-function CardChoice({ line, className, paired, source, onClick, onHover }: ChoiceProps) {
+function CardChoice({ line, className, partner, source, removeLabel, onClick, onRemove, onHover }: ChoiceProps) {
   return (
-    <button
-      className={`card-choice ${className}`}
-      aria-pressed={className === 'selected'}
-      onClick={onClick}
-      onMouseEnter={() => onHover(line.card)}
-      onMouseLeave={() => onHover(null)}
-    >
+    <div className={`card-choice ${className}`}>
       {source && <AvailabilityIcon availability={source} />}
-      <span className="card-choice-name">
-        {line.qty > 1 && `${line.qty}× `}
-        {line.name.split(' // ')[0]}
-      </span>
-      {paired && (
-        <span className="card-choice-paired">paired</span>
-      )}
-    </button>
+      <button
+        className="card-choice-pick"
+        aria-pressed={className === 'selected'}
+        onClick={onClick}
+        onMouseEnter={() => onHover(line.card)}
+        onMouseLeave={() => onHover(null)}
+      >
+        <span className="card-choice-name">
+          {line.qty > 1 && `${line.qty}× `}
+          {shortName(line)}
+        </span>
+        {partner && <span className="card-choice-partner">{partner}</span>}
+      </button>
+      <button
+        className="card-choice-remove"
+        onClick={onRemove}
+        data-tip={removeLabel}
+        aria-label={`${removeLabel}: ${line.name}`}
+      >
+        ×
+      </button>
+    </div>
   )
 }
 

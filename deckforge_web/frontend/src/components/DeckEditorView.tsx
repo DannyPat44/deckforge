@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { BoardName, Card, CurveStats, Deck, DeckAvailability, DeckLine, SwapAction } from '../types'
 import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
+import { SWAP_OUT } from '../lib/swaps'
 import { useDeck } from '../lib/useDeck'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
@@ -261,6 +262,10 @@ export default function DeckEditorView() {
           onAdd={(card) => handleAdd('side', card)}
           onMoveToDeck={(cardName) => handleMove('side', cardName)}
           onRemove={(cardName) => handleRemove('side', cardName)}
+          onUncut={(cardName) => {
+            const tags = deck.main.find((l) => l.name === cardName)?.tags ?? []
+            handleTagsChange('main', cardName, tags.filter((t) => t !== SWAP_OUT))
+          }}
           onTagsChange={(cardName, tags) => handleTagsChange('side', cardName, tags)}
           onHoverCard={setPreviewCard}
         />
