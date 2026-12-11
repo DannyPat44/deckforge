@@ -16,7 +16,8 @@ import {
 import DeckColumn from './DeckColumn'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
-import DeckStatsSidebar from './DeckStatsSidebar'
+import CardPreview from './CardPreview'
+import DeckAnalysis from './DeckAnalysis'
 import DeckContextPanel from './DeckContextPanel'
 import { AvailabilityLegend } from './AvailabilityIcon'
 import DeckHeader from './DeckHeader'
@@ -256,6 +257,8 @@ export default function DeckEditorView() {
         />
       )}
 
+      <DeckAnalysis mainboard={deck.main} stats={curve} />
+
       <div className="deck-view-controls">
         <AvailabilityLegend />
         <select
@@ -309,7 +312,7 @@ export default function DeckEditorView() {
           onTagsChange={handleTagsChange}
           onHoverCard={setPreviewCard}
         />
-        <DeckStatsSidebar mainboard={deck.main} stats={curve} previewCard={previewCard ?? commanderCard} />
+        <CardPreview card={previewCard ?? commanderCard} />
       </div>
     </div>
   )

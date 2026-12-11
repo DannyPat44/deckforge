@@ -1,47 +1,34 @@
-import type { Card, CurveStats, DeckLine } from '../types'
+import type { CurveStats, DeckLine } from '../types'
 import { COLOR_META, colorBreakdown } from '../lib/cardStats'
-import ManaCost from './ManaCost'
 
 interface Props {
   mainboard: DeckLine[]
   stats: CurveStats | null
-  previewCard: Card | null
 }
 
-export default function DeckStatsSidebar({ mainboard, stats, previewCard }: Props) {
+export default function DeckAnalysis({ mainboard, stats }: Props) {
   const colors = colorBreakdown(mainboard)
   const totalColor = colors.reduce((sum, c) => sum + c.count, 0) || 1
 
   return (
-    <div className="stats-sidebar">
-      <div className="preview-block">
-        {previewCard?.image_url ? (
-          <img src={previewCard.image_url} alt={previewCard.name} className="preview-image" />
-        ) : (
-          <div className="preview-image preview-image-placeholder">Hover a card to preview it</div>
-        )}
-        {previewCard && (
-          <div className="preview-info">
-            <strong>{previewCard.name}</strong>
-            <ManaCost cost={previewCard.mana_cost} />
-            <span className="preview-price">
-              {previewCard.price_usd ? `$${previewCard.price_usd}` : ''}
-            </span>
-          </div>
-        )}
-      </div>
-
+    <section className="deck-analysis" aria-label="Deck analysis">
       <div className="stats-block">
         <h4>Mana Curve</h4>
         {stats ? (
           <>
             <CurveChart stats={stats} />
-            <CurveDetails stats={stats} />
+            <p className="curve-summary">
+              Average <strong>{stats.average_mana_value.toFixed(2)}</strong>, median{' '}
+              <strong>{stats.median_mana_value}</strong>, total <strong>{stats.total_mana_value}</strong>.{' '}
+              <strong>{stats.lands}</strong> lands.
+            </p>
           </>
         ) : (
           <p className="empty-hint">Not available right now.</p>
         )}
       </div>
+
+      {stats && <CurveDetails stats={stats} />}
 
       <div className="stats-block">
         <h4>Colors</h4>
@@ -59,8 +46,9 @@ export default function DeckStatsSidebar({ mainboard, stats, previewCard }: Prop
             <span className="color-count">{c.count}</span>
           </div>
         ))}
+        {stats && <ColorSources colors={stats.colors} />}
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -99,41 +87,43 @@ function CurveChart({ stats }: { stats: CurveStats }) {
 }
 
 function CurveDetails({ stats }: { stats: CurveStats }) {
-  const totalSymbols = Object.values(stats.colors).reduce((sum, c) => sum + c.symbols, 0)
   const tags = Object.entries(stats.average_by_tag).sort((a, b) => a[1] - b[1])
   return (
-    <div className="curve-details">
-      <p>
-        Average <strong>{stats.average_mana_value.toFixed(2)}</strong>, median{' '}
-        <strong>{stats.median_mana_value}</strong>, total <strong>{stats.total_mana_value}</strong>.{' '}
-        <strong>{stats.lands}</strong> lands.
-      </p>
-      <h5>Odds, before ramp</h5>
-      <StatRows rows={Object.entries(stats.odds).map(([label, p]) => [label, `${Math.round(p * 100)}%`])} />
-      {Object.keys(stats.colors).length > 1 && (
-        <>
-          <h5>Share of mana costs and sources</h5>
-          <StatRows
-            rows={Object.entries(stats.colors).map(([color, { symbols, sources }]) => [
-              COLOR_META[color].label,
-              `${Math.round((symbols / totalSymbols) * 100)}% of costs, ${sources} sources`,
-            ])}
-          />
-        </>
-      )}
+    <>
+      <div className="stats-block">
+        <h4>Odds, before ramp</h4>
+        <StatRows rows={Object.entries(stats.odds).map(([label, p]) => [label, `${Math.round(p * 100)}%`])} />
+      </div>
       {tags.length > 0 && (
-        <details>
-          <summary>Average cost by tag</summary>
+        <div className="stats-block">
+          <h4>Average cost by tag</h4>
           <StatRows rows={tags.map(([tag, value]) => [tag, value.toFixed(1)])} />
-        </details>
+        </div>
       )}
-    </div>
+    </>
+  )
+}
+
+function ColorSources({ colors }: { colors: CurveStats['colors'] }) {
+  const total = Object.values(colors).reduce((sum, c) => sum + c.symbols, 0)
+  const entries = Object.entries(colors)
+  if (entries.length < 2) return null
+  return (
+    <>
+      <h5>Mana costs and sources</h5>
+      <StatRows
+        rows={entries.map(([color, { symbols, sources }]) => [
+          COLOR_META[color].label,
+          `${Math.round((symbols / total) * 100)}% of costs, ${sources} sources`,
+        ])}
+      />
+    </>
   )
 }
 
 function StatRows({ rows }: { rows: [string, string][] }) {
   return (
-    <dl>
+    <dl className="stat-rows">
       {rows.map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
