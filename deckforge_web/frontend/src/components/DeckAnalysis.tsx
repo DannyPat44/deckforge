@@ -1,4 +1,4 @@
-import type { CurveStats, DeckLine } from '../types'
+import type { CurveStats, DeckLine, LandOdds } from '../types'
 import { COLOR_META, colorBreakdown } from '../lib/cardStats'
 
 interface Props {
@@ -19,8 +19,7 @@ export default function DeckAnalysis({ mainboard, stats }: Props) {
             <CurveChart stats={stats} />
             <p className="curve-summary">
               Average <strong>{stats.average_mana_value.toFixed(2)}</strong>, median{' '}
-              <strong>{stats.median_mana_value}</strong>, total <strong>{stats.total_mana_value}</strong>.{' '}
-              <strong>{stats.lands}</strong> lands.
+              <strong>{stats.median_mana_value}</strong>, total <strong>{stats.total_mana_value}</strong>.
             </p>
           </>
         ) : (
@@ -54,6 +53,11 @@ export default function DeckAnalysis({ mainboard, stats }: Props) {
 
 const CURVE_HEIGHT_PX = 76
 
+function percent({ lands_only, with_modal }: LandOdds): string {
+  const [low, high] = [lands_only, with_modal].map((p) => Math.round(p * 100)).sort((a, b) => a - b)
+  return low === high ? `${low}%` : `${low}–${high}%`
+}
+
 function CurveChart({ stats }: { stats: CurveStats }) {
   const bars = Object.entries(stats.by_mana_value).map(([label, b]) => ({
     label,
@@ -68,7 +72,9 @@ function CurveChart({ stats }: { stats: CurveStats }) {
           <div
             className="curve-bar-col"
             key={b.label}
-            data-tip={`${b.label} mana: ${b.permanents} permanents, ${b.spells} spells`}
+            data-tip={`${b.label} mana: ${b.permanents} permanents, ${b.spells} spells${
+              b.on_curve ? `. ${percent(b.on_curve)} to have the lands on turn ${parseInt(b.label)}` : ''
+            }`}
           >
             <span className="curve-count">{b.total || ''}</span>
             <div className="curve-bar" style={{ height: `${(b.total / tallest) * CURVE_HEIGHT_PX}px` }}>
@@ -87,12 +93,40 @@ function CurveChart({ stats }: { stats: CurveStats }) {
 }
 
 function CurveDetails({ stats }: { stats: CurveStats }) {
+  const modal = stats.modal_lands
+  const { always, sometimes } = stats.tapped_lands
   const tags = Object.entries(stats.average_by_tag).sort((a, b) => a[1] - b[1])
   return (
     <>
       <div className="stats-block">
-        <h4>Odds, before ramp</h4>
-        <StatRows rows={Object.entries(stats.odds).map(([label, p]) => [label, `${Math.round(p * 100)}%`])} />
+        <h4>Lands</h4>
+        <p className="land-counts">
+          <strong>{stats.lands}</strong> lands
+          {modal.length > 0 && (
+            <span className="has-tip" data-tip={modal.join(', ')}>
+              {' '}
+              + <strong>{modal.length}</strong> {modal.length === 1 ? 'card' : 'cards'} that can be
+              {modal.length === 1 ? ' a land' : ' lands'}
+            </span>
+          )}
+        </p>
+        {always.length + sometimes.length > 0 && (
+          <p className="land-counts">
+            Enter tapped:{' '}
+            <span className="has-tip" data-tip={always.join(', ') || 'None'}>
+              <strong>{always.length}</strong> always
+            </span>
+            ,{' '}
+            <span className="has-tip" data-tip={sometimes.join(', ') || 'None'}>
+              <strong>{sometimes.length}</strong> sometimes
+            </span>
+          </p>
+        )}
+        <h5>Odds from lands alone</h5>
+        <StatRows rows={stats.odds.map((o) => [o.label, percent(o)])} />
+        {modal.length > 0 && (
+          <p className="land-note">Ranges run from lands only to also playing those cards as lands.</p>
+        )}
       </div>
       {tags.length > 0 && (
         <div className="stats-block">

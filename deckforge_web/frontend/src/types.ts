@@ -68,15 +68,23 @@ export interface Availability {
 
 export type DeckAvailability = Record<BoardName, Record<string, Availability>>
 
+// Chances, with and without spells that can be played as lands.
+export interface LandOdds {
+  lands_only: number
+  with_modal: number
+}
+
 export interface CurveStats {
   lands: number
+  modal_lands: string[]
+  tapped_lands: { always: string[]; sometimes: string[] }
   average_mana_value: number
   median_mana_value: number
   total_mana_value: number
-  by_mana_value: Record<string, { permanents: number; spells: number }>
+  by_mana_value: Record<string, { permanents: number; spells: number; on_curve: LandOdds | null }>
   colors: Record<string, { symbols: number; sources: number }>
   average_by_tag: Record<string, number>
-  odds: Record<string, number>
+  odds: (LandOdds & { label: string })[]
 }
 
 export interface ClaudeCommandStatus {
