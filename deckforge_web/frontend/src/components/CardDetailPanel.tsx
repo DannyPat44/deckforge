@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Card } from '../types'
+import CardImage from './CardImage'
 import ManaCost from './ManaCost'
 
 interface Props {
@@ -23,7 +24,7 @@ export default function CardDetailPanel({ card, onClose }: Props) {
         <div className="modal-body">
           <div className="modal-card">
             {image ? (
-              <img className="modal-image" src={image} alt={side(card.name)} />
+              <CardImage card={card} src={image} alt={side(card.name)} />
             ) : (
               <div className="modal-image modal-image-placeholder">No image</div>
             )}

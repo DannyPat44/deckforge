@@ -132,3 +132,8 @@ export function colorBreakdown(lines: DeckLine[]): ColorBucket[] {
   buckets.push({ label: 'Multicolor', color: '#d4af37', count: counts.Multicolor })
   return buckets.filter((b) => b.count > 0)
 }
+
+/** Rooms are printed as two halves that are read with the card on its side. */
+export function isRoom(card: Card): boolean {
+  return /\bRoom\b/.test(card.type_line ?? '')
+}

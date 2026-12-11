@@ -550,11 +550,36 @@
   animation: hover-preview-in 0.1s 0.15s backwards;
 }
 
-.hover-preview img {
-  width: 250px;
-  height: 350px;
-  border-radius: 12px;
+.hover-preview .card-image {
+  --card-width: 250px;
   box-shadow: 0 8px 28px rgb(0 0 0 / 45%);
+}
+
+.card-image {
+  --card-height: calc(var(--card-width) * 1.4);
+  position: relative;
+  width: var(--card-width);
+  height: var(--card-height);
+  border-radius: 12px;
+}
+
+.card-image img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--card-width);
+  height: var(--card-height);
+  border-radius: inherit;
+  translate: -50% -50%;
+}
+
+.card-image.sideways {
+  width: var(--card-height);
+  height: var(--card-width);
+}
+
+.card-image.sideways img {
+  rotate: 90deg;
 }
 
 @keyframes hover-preview-in {
@@ -1552,12 +1577,12 @@
 }
 
 .modal-image {
-  display: block;
   width: 240px;
   border-radius: 12px;
 }
 
 .modal-card {
+  --card-width: min(240px, 55vw);
   flex: 0 0 auto;
 }
 

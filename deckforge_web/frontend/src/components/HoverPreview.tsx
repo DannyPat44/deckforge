@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Card } from '../types'
+import CardImage from './CardImage'
 
 const GAP = 24
 const MARGIN = 8
@@ -31,8 +32,8 @@ export default function HoverPreview({ card }: { card: Card | null }) {
   if (!card?.image_url) return null
   return (
     <div ref={preview} key={card.image_url} className="hover-preview">
-      <img src={card.image_url} alt="" />
-      {card.back_image_url && <img src={card.back_image_url} alt="" />}
+      <CardImage card={card} src={card.image_url} />
+      {card.back_image_url && <CardImage card={card} src={card.back_image_url} />}
     </div>
   )
 }
