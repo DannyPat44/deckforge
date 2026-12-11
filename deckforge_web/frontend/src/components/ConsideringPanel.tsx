@@ -98,8 +98,8 @@ export default function ConsideringPanel({
   const list = (board: BoardName, lines: DeckLine[]) =>
     lines.map((line) => {
       const row = { board, name: line.name }
-      const match = pairOf(row)
-      const partner = match && (board === 'main' ? `→ ${shortName(match.replacement)}` : `for ${shortName(match.out)}`)
+      const match = board === 'main' ? pairOf(row) : undefined
+      const partner = match && `→ ${shortName(match.replacement)}`
       return (
         <CardChoice
           key={line.name}
