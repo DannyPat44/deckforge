@@ -46,6 +46,28 @@ export interface Deck {
   main: DeckLine[]
   side: DeckLine[]
   context_issues: string[]
+  swaps: Swap[]
+  // Which saved copy this is; sent back with edits so a stale one is refused.
+  revision: string | null
+}
+
+export interface Swap {
+  out: string
+  // null on a rejected cut: the card stays in the deck.
+  in: string | null
+  reason: string
+  status: 'proposed' | 'kept' | 'rejected'
+}
+
+export interface SwapAction {
+  action: 'propose' | 'keep' | 'reject' | 'forget' | 'make'
+  out: string
+  in: string | null
+  reason?: string
+}
+
+export interface Replacement extends Availability {
+  card: Card
 }
 
 export interface DeckSummary {
@@ -55,6 +77,7 @@ export interface DeckSummary {
   side_count: number
   assembled: boolean
   context_issues: string[]
+  revision: string | null
 }
 
 export type BoardName = 'main' | 'side'

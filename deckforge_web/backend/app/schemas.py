@@ -1,5 +1,7 @@
 
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CardOut(BaseModel):
@@ -40,6 +42,32 @@ class DeckLineOut(BaseModel):
     card: CardOut | None = None
 
 
+class Swap(BaseModel):
+    """One suggested card swap. There's no "in" card on a cut the person turned down."""
+
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    out: str
+    in_card: str | None = Field(default=None, alias="in")
+    reason: str = ""
+    status: str = "proposed"
+
+
+class SwapActionIn(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    action: Literal["propose", "keep", "reject", "forget", "make"]
+    out: str
+    in_card: str | None = Field(default=None, alias="in")
+    reason: str = ""
+
+
+class ReplacementOut(BaseModel):
+    card: CardOut
+    status: str
+    detail: str
+
+
 class DeckOut(BaseModel):
     name: str
     theme: str = ""
@@ -48,6 +76,8 @@ class DeckOut(BaseModel):
     main: list[DeckLineOut] = []
     side: list[DeckLineOut] = []
     context_issues: list[str] = []
+    swaps: list[Swap] = []
+    revision: str | None = None
 
 
 class DeckSummary(BaseModel):
@@ -57,6 +87,7 @@ class DeckSummary(BaseModel):
     side_count: int = 0
     assembled: bool = False
     context_issues: list[str] = []
+    revision: str | None = None
 
 
 class DeckCreateIn(BaseModel):
@@ -74,6 +105,8 @@ class DeckSaveIn(BaseModel):
     # editor's autosave, say) must not unbuild a deck by omitting it.
     assembled: bool | None = None
     allow_invalid_context: bool = False
+    # The revision this edit started from; a save over anything newer is refused.
+    revision: str | None = None
 
 
 class RefreshCardsIn(BaseModel):

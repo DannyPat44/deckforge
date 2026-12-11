@@ -31,6 +31,7 @@ from mcp.server.fastmcp import FastMCP
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from deckforge_shared import orders as order_store
+from deckforge_shared import swaps
 from deckforge_shared import tokens as token_tools
 from deckforge_shared.availability import _assembled_commitments
 from deckforge_shared.deck_context import summarize_context
@@ -1098,6 +1099,8 @@ def deck_context(name: str) -> dict:
 def deck_get(name: str) -> dict:
     """
     Returns the full saved deck: mainboard, sideboard, theme, and any per-card tags.
+    swaps, when present, lists suggested card swaps and why, including ones the
+    person rejected: don't suggest those again.
     context_issues, when present, lists what its theme needs fixed.
     """
     deck = _load_deck_raw(name)
@@ -1184,6 +1187,40 @@ def deck_save(
         "assembled": bool(deck.get("assembled")),
         **_context_report(deck),
     }
+
+
+@mcp.tool()
+def deck_swap(
+    name: str,
+    action: str,
+    out: str,
+    in_card: str | None = None,
+    reason: str = "",
+    reconsider: bool = False,
+) -> dict:
+    """
+    Suggests or decides a card swap, without changing the mainboard (except
+    "make"). The web GUI shows these in its Swaps panel.
+
+    action is one of:
+      "propose": suggest replacing mainboard card `out` with `in_card`, with a
+                 short reason. Tags both cards and adds in_card to the
+                 sideboard. Replaces any earlier suggestion for `out`.
+      "keep":    the person agreed to it.
+      "reject":  the person turned it down; saved with the reason so it isn't
+                 suggested again. Leave out in_card when they want to keep
+                 `out` in the deck.
+      "forget":  drop a rejection.
+      "make":    carry it out. This changes the mainboard, so only use it when
+                 the person explicitly asks for that swap to be made.
+
+    Proposing something the person rejected fails; pass reconsider=True only
+    if they ask to look at it again.
+    """
+    deck = _load_deck_raw(name)
+    swaps.apply_action(deck, action, out, in_card, reason, reconsider)
+    _save_deck_raw(name, deck)
+    return {"deck": name, "swaps": swaps.current_swaps(deck)}
 
 
 @mcp.tool()

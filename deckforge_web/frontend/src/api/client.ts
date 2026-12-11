@@ -1,4 +1,14 @@
-import type { Card, ClaudeCommandStatus, CurveStats, Deck, DeckAvailability, DeckCard, DeckSummary } from '../types'
+import type {
+  Card,
+  ClaudeCommandStatus,
+  CurveStats,
+  Deck,
+  DeckAvailability,
+  DeckCard,
+  DeckSummary,
+  Replacement,
+  SwapAction,
+} from '../types'
 
 const BASE = '/api'
 
@@ -51,6 +61,8 @@ export function saveDeck(
     side: DeckCard[]
     theme: string
     commander?: string | null
+    // The revision these edits started from. A 409 means the deck has changed since.
+    revision: string | null
     // Omit this (or pass undefined) to KEEP the deck's saved flag -- that is
     // what DeckSaveIn.assembled = None means on the backend. JSON.stringify
     // drops undefined keys, so the editor's autosave, which never sets it,
@@ -64,6 +76,17 @@ export function saveDeck(
     method: 'PUT',
     body: JSON.stringify(payload),
   })
+}
+
+export function changeSwap(name: string, action: SwapAction): Promise<Deck> {
+  return request(`/decks/${encodeURIComponent(name)}/swaps`, {
+    method: 'POST',
+    body: JSON.stringify(action),
+  })
+}
+
+export function findReplacements(name: string, q: string): Promise<Replacement[]> {
+  return request(`/decks/${encodeURIComponent(name)}/replacements?q=${encodeURIComponent(q)}`)
 }
 
 export function deleteDeck(name: string): Promise<{ deleted: string }> {

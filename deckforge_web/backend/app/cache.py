@@ -260,8 +260,11 @@ def refresh_cards(names: list[str]) -> list[dict]:
     return out
 
 
-def search_cards(query: str, limit: int = 20) -> list[dict]:
-    """Cache-first prefix match, then live Scryfall search to fill remaining slots."""
+def search_cards(query: str, limit: int = 20, scryfall_filter: str = "") -> list[dict]:
+    """
+    Cache-first prefix match, then live Scryfall search to fill remaining slots.
+    scryfall_filter narrows only the live search.
+    """
     q = query.strip()
     if not q:
         return []
@@ -280,7 +283,7 @@ def search_cards(query: str, limit: int = 20) -> list[dict]:
         try:
             res = requests.get(
                 f"{SCRYFALL_BASE}/cards/search",
-                params={"q": q},
+                params={"q": f"({q}) {scryfall_filter}" if scryfall_filter else q},
                 headers=REQUEST_HEADERS,
                 timeout=HTTP_TIMEOUT,
             )

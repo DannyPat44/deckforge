@@ -239,6 +239,183 @@
   resize: vertical;
 }
 
+.deck-notice {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-left: 3px solid #c98a1b;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+/* Swaps */
+.swaps {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.swaps-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.swaps-summary,
+.swap-source,
+.swap-reason,
+.swap-rejected {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.swap-list,
+.swap-rejected ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swap-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.swap-cards {
+  display: grid;
+  grid-template-columns: 190px 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--text-h);
+}
+
+.swap-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.swap-card {
+  position: relative;
+}
+
+.swap-card img {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  display: none;
+  width: 230px;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  pointer-events: none;
+}
+
+.swap-card:hover img,
+.swap-card:focus-visible img {
+  display: block;
+}
+
+.swap-reason {
+  grid-column: 1;
+  margin: 0 0 0 226px;
+}
+
+.swap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.swap-actions button,
+.swap-actions input {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--text-h);
+  font-size: 13px;
+}
+
+.swap-kept {
+  color: #3f9d6b;
+  font-size: 13px;
+}
+
+.card-search.swap-search input {
+  padding: 5px 10px;
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.swap-search .swap-source {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.swap-search-hint {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.swap-rejected {
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--border);
+}
+
+.swap-rejected li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+
+.swap-rejected .link-button {
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .swap-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swap-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swap-arrow {
+    display: none;
+  }
+
+  .swap-reason {
+    margin-left: 0;
+  }
+
+  .swap-actions {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+}
+
 /* Deck editor */
 .deck-hero {
   position: relative;
@@ -690,7 +867,7 @@
   background: var(--accent-bg);
 }
 
-.card-search-result img {
+.card-search-result > img {
   width: 32px;
   height: 44px;
   object-fit: cover;

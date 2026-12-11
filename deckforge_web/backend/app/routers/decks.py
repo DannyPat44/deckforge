@@ -5,7 +5,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from deckforge_shared.availability import deck_availability
+from deckforge_shared import swaps
+from deckforge_shared.availability import BASIC_LAND_NAMES, STATUSES, card_sources, deck_availability
 from deckforge_shared.decklist_text import _primary_face, deck_to_arena_text, parse_decklist_text
 from deckforge_shared.game_changers import check_deck
 from deckforge_shared.mana_curve import curve_stats
@@ -17,10 +18,12 @@ from deckforge_shared.moxfield import (
 )
 from deckforge_shared.storage import (
     DECKS_DIR,
+    _card_key,
     _deck_path,
     _load_deck_raw,
     _save_deck_raw,
     carry_forward_on_import,
+    deck_revision,
     forget_deck_link,
     set_deck_moxfield_id,
 )
@@ -36,6 +39,9 @@ from ..schemas import (
     DeckOut,
     DeckSaveIn,
     DeckSummary,
+    ReplacementOut,
+    Swap,
+    SwapActionIn,
 )
 
 router = APIRouter()
@@ -80,6 +86,8 @@ def _deck_out(name: str, deck: dict) -> DeckOut:
         main=_to_lines(deck.get("main", []), cards_by_key),
         side=_to_lines(deck.get("side", []), cards_by_key),
         context_issues=check_deck(deck),
+        swaps=[Swap.model_validate(s) for s in swaps.current_swaps(deck)],
+        revision=deck_revision(name),
     )
 
 
@@ -106,7 +114,7 @@ def create_deck(payload: DeckCreateIn) -> DeckOut:
         raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
     deck = {"name": payload.name, "main": [], "side": [], "theme": payload.theme or ""}
     _save_deck_raw(payload.name, deck)
-    return DeckOut(name=payload.name, theme=deck["theme"], main=[], side=[])
+    return _deck_out(payload.name, deck)
 
 
 @router.get("/decks/{name}", response_model=DeckOut)
@@ -143,6 +151,11 @@ def save_deck(name: str, payload: DeckSaveIn) -> DeckSummary:
         existing = _load_deck_raw(name)
     except FileNotFoundError:
         existing = {}
+    if existing and payload.revision != deck_revision(name):
+        raise HTTPException(
+            status_code=409,
+            detail="This deck changed somewhere else, so your edit wasn't saved. Refresh the page.",
+        )
     deck = {
         "name": name,
         "main": [c.model_dump(exclude_none=True) for c in payload.main],
@@ -163,7 +176,47 @@ def save_deck(name: str, payload: DeckSaveIn) -> DeckSummary:
         side_count=sum(c["qty"] for c in deck["side"]),
         assembled=bool(deck.get("assembled")),
         context_issues=check_deck(deck),
+        revision=deck_revision(name),
     )
+
+
+@router.post("/decks/{name}/swaps", response_model=DeckOut)
+def change_swap(name: str, payload: SwapActionIn) -> DeckOut:
+    try:
+        deck = _load_deck_raw(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
+    try:
+        swaps.apply_action(
+            deck, payload.action, payload.out, payload.in_card, payload.reason, reconsider=True
+        )
+    except swaps.SwapError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
+    _save_deck_raw(name, deck)
+    return _deck_out(name, deck)
+
+
+@router.get("/decks/{name}/replacements", response_model=list[ReplacementOut])
+def find_replacements(name: str, q: str, limit: int = 20) -> list[ReplacementOut]:
+    """Cards that could go in this deck, the ones easiest to get first."""
+    try:
+        deck = _load_deck_raw(name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
+    commander = deck.get("commander") or []
+    leaders = cache.get_cards_bulk([commander] if isinstance(commander, str) else commander).values()
+    identity = {color for card in leaders for color in card.get("color_identity") or []}
+    in_main = {_card_key(c["name"]) for c in deck.get("main", [])} - BASIC_LAND_NAMES
+
+    scryfall_filter = f"id<={''.join(sorted(identity)) or 'c'} f:commander" if leaders else ""
+    source = card_sources(name)
+    found = [
+        ReplacementOut.model_validate({"card": card, **source(card["name"], 1, False)})
+        for card in cache.search_cards(q, limit, scryfall_filter)
+        if _card_key(card["name"]) not in in_main
+        and (not leaders or identity.issuperset(card.get("color_identity") or []))
+    ]
+    return sorted(found, key=lambda r: STATUSES.index(r.status))
 
 
 @router.delete("/decks/{name}")

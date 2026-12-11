@@ -218,6 +218,13 @@ Mark a mainboard card to cut with `swap-out` and a sideboard card to add with
 `swap-in`. Never tag where a card would come from (owned, a friend, to buy):
 the deck editor shows that from the collections, so a tag would go stale.
 
+To suggest replacing one card with another, use `deck_swap` (action `propose`,
+with a one-sentence reason): it tags both cards and shows the pair in the
+editor's Swaps panel, without touching the mainboard. Read `swaps` from
+`deck_get` first; never suggest again what's marked `rejected`, and use the
+reasons given. Record the person's answer with `keep` or `reject`. Use `make`,
+which changes the mainboard, only when they explicitly ask for that swap.
+
 ## Deck context
 
 A deck's `theme` field is its deck context: short notes for whoever works on
