@@ -1,7 +1,7 @@
 import type { Card, DeckLine } from '../types'
 import { OTHER_TAGS, tagGroups, UNTAGGED } from './tags.ts'
 
-// Priority order: first matching type in the type_line wins the group.
+// Priority order: the first of these in a card's main type wins the group.
 export const CATEGORY_ORDER = [
   'Planeswalker',
   'Battle',
@@ -16,9 +16,10 @@ export const CATEGORY_ORDER = [
 export type Category = 'Commander' | (typeof CATEGORY_ORDER)[number] | 'Other'
 
 export function categorize(card: Card | null | undefined): Category {
-  const typeLine = card?.type_line ?? ''
+  // The front or main half, not an Adventure, a prepared spell or the back.
+  const mainType = card?.type_line?.split(' // ')[0] ?? ''
   for (const cat of CATEGORY_ORDER) {
-    if (typeLine.includes(cat)) return cat
+    if (mainType.includes(cat)) return cat
   }
   return 'Other'
 }
