@@ -112,8 +112,8 @@ def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
                 colors_json, color_identity_json, power, toughness, rarity,
                 set_code, set_name, collector_number, price_usd, price_usd_foil,
                 scryfall_image_url, local_image_path, scryfall_uri,
-                fetched_at, price_updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                fetched_at, price_updated_at, layout
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(name_key) DO UPDATE SET
                 scryfall_id=excluded.scryfall_id, name=excluded.name,
                 mana_cost=excluded.mana_cost, cmc=excluded.cmc, type_line=excluded.type_line,
@@ -124,7 +124,8 @@ def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
                 price_usd=excluded.price_usd, price_usd_foil=excluded.price_usd_foil,
                 scryfall_image_url=excluded.scryfall_image_url,
                 local_image_path=excluded.local_image_path, scryfall_uri=excluded.scryfall_uri,
-                fetched_at=excluded.fetched_at, price_updated_at=excluded.price_updated_at
+                fetched_at=excluded.fetched_at, price_updated_at=excluded.price_updated_at,
+                layout=excluded.layout
             """,
             (
                 name_key,
@@ -149,6 +150,7 @@ def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
                 simplified.get("scryfall_uri"),
                 now,
                 now,
+                simplified.get("layout"),
             ),
         )
         row = conn.execute("SELECT * FROM cards WHERE name_key = ?", (name_key,)).fetchone()
@@ -182,7 +184,9 @@ def get_cards_bulk(names: list[str]) -> dict:
             # Kept even when stale, as the fallback if the owned printing can't be fetched.
             out[name_key] = _row_to_card_out(row)
         wanted = _identifier(name_by_key[name_key]).get("id")
-        if row is None or (wanted and row["scryfall_id"] != wanted):
+        # Rows cached before the layout was stored can't tell what their back side is.
+        unknown_back = row is not None and row["layout"] is None and " // " in row["name"]
+        if row is None or unknown_back or (wanted and row["scryfall_id"] != wanted):
             missing.append(name_key)
 
     for i in range(0, len(missing), 75):

@@ -15,6 +15,7 @@ CARDS = {
         "mana_cost": "{2}{B}{B}",
         "cmc": 4,
         "type_line": "Instant // Land",
+        "layout": "modal_dfc",
         "oracle_text": "Destroy target creature. // This land enters tapped.\n{T}: Add {B}.",
     },
     "guildgate": {"type_line": "Land — Gate", "oracle_text": "This land enters tapped.\n{T}: Add {U}."},
@@ -39,6 +40,7 @@ CARDS = {
         "mana_cost": "{1}{B}",
         "cmc": 2,
         "type_line": "Legendary Artifact // Legendary Land",
+        "layout": "transform",
         "oracle_text": "Transform it. // {T}: Add {B}.",
     },
 }
@@ -72,7 +74,17 @@ def test_hybrid_and_x_costs():
 
 
 def test_a_card_that_transforms_into_a_land_is_a_spell():
-    assert stats(line("Journal"))["lands"] == 0
+    found = stats(line("Journal"), line("Island"))
+    assert (found["lands"], found["modal_lands"]) == (1, [])
+    assert found["becomes_land"] == ["Journal"]
+    assert found["colors"]["B"]["sources"] == 1
+    assert found["odds"] == stats(line("Cantrip"), line("Island"))["odds"]
+
+
+def test_a_modal_spell_that_mentions_transforming_is_still_a_land():
+    card = CARDS["modal"] | {"oracle_text": "Transform target creature. // {T}: Add {B}."}
+    found = curve_stats({"main": [line("Modal")]}, {"modal": card})
+    assert found and found["modal_lands"] == ["Modal"]
 
 
 def test_average_by_tag():

@@ -100,6 +100,7 @@ export interface LandOdds {
 export interface CurveStats {
   lands: number
   modal_lands: string[]
+  becomes_land: string[]
   tapped_lands: { always: string[]; sometimes: string[] }
   average_mana_value: number
   median_mana_value: number

@@ -441,3 +441,32 @@ def test_replacements_are_in_color_not_in_the_deck_and_easiest_first(store, monk
         ("Swamp", "owned"), ("Mine", "owned"), ("Lent", "friend"), ("Shop", "buy"),
     ]
     assert searched == ["id<=B f:commander"]
+
+
+def test_cards_cached_before_layouts_were_stored_are_fetched_again(monkeypatch):
+    from app import cache
+
+    with db.get_conn() as conn:
+        conn.execute("DELETE FROM cards")
+        conn.execute("ALTER TABLE cards DROP COLUMN layout")
+        conn.executemany(
+            "INSERT INTO cards (name_key, name, fetched_at, price_updated_at) VALUES (?, ?, '', '')",
+            [("a // b", "A // B"), ("plain", "Plain")],
+        )
+    db.init_db()
+    posted = []
+
+    class Response:
+        ok, status_code = True, 200
+
+        def json(self):
+            return {"data": [{"name": "A // B", "layout": "transform"}]}
+
+    def post(url, json, **kwargs):
+        posted.append(json["identifiers"])
+        return Response()
+
+    monkeypatch.setattr(cache.requests, "post", post)
+    cards = cache.get_cards_bulk(["A // B", "Plain"])
+    assert posted == [[{"name": "A // B"}]]
+    assert cards["a // b"]["layout"] == "transform"
