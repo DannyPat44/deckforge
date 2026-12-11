@@ -3,7 +3,7 @@ import type { Availability, DeckLine, Card } from '../types'
 import AvailabilityIcon from './AvailabilityIcon'
 import CopyNameButton from './CopyNameButton'
 import CardDetailPanel from './CardDetailPanel'
-import { isCut, SWAP_OUT } from '../lib/swaps'
+import { isCut, SWAP_OUT, visibleTags } from '../lib/swaps'
 import ManaCost from './ManaCost'
 
 interface Props {
@@ -33,18 +33,20 @@ export default function CardRowEditable({
 }: Props) {
   const [showDetail, setShowDetail] = useState(false)
   const [editingTags, setEditingTags] = useState(false)
-  const [tagInput, setTagInput] = useState((line.tags ?? []).join(', '))
+  const [tagInput, setTagInput] = useState('')
+
+  const tags = visibleTags(line)
+  const cut = isCut(line)
+  const save = (next: string[], cutting = cut) => onTagsChange(cutting ? [...next, SWAP_OUT] : next)
 
   const commitTags = () => {
-    const tags = tagInput
+    const typed = tagInput
       .split(',')
       .map((t) => t.trim())
-      .filter(Boolean)
-    onTagsChange(tags)
+      .filter((t) => t && t !== SWAP_OUT)
+    save(typed)
     setEditingTags(false)
   }
-
-  const tags = line.tags ?? []
 
   const startEditingTags = () => {
     setTagInput(tags.join(', '))
@@ -52,14 +54,10 @@ export default function CardRowEditable({
   }
 
   const removeTag = (tag: string) => {
-    onTagsChange(tags.filter((t) => t !== tag))
+    save(tags.filter((t) => t !== tag))
   }
 
-  const cut = isCut(line)
-  const toggleCut = () => {
-    if (cut) removeTag(SWAP_OUT)
-    else onTagsChange([...tags, SWAP_OUT])
-  }
+  const toggleCut = () => save(tags, !cut)
 
   const price = line.card?.price_usd ? `$${line.card.price_usd}` : ''
 

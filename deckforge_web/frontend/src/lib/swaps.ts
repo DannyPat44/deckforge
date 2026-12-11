@@ -20,8 +20,13 @@ export interface JobGroup {
   after: number
 }
 
+/** A card's tags apart from its swap status, which the ✂ button shows instead. */
+export function visibleTags(line: DeckLine): string[] {
+  return (line.tags ?? []).filter((t) => !NOT_JOBS.includes(t))
+}
+
 export function jobsOf(line: DeckLine): string[] {
-  const jobs = (line.tags ?? []).filter((t) => !NOT_JOBS.includes(t))
+  const jobs = visibleTags(line)
   if (line.card?.type_line?.split(' // ')[0].includes('Land')) jobs.push(LANDS)
   return jobs.length > 0 ? jobs : [NO_JOB]
 }

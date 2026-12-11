@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Card, DeckLine, Swap } from '../types.ts'
-import { jobsOf, planSwaps } from './swaps.ts'
+import { jobsOf, planSwaps, visibleTags } from './swaps.ts'
 
 const line = (name: string, ...tags: string[]): DeckLine => ({ name, qty: 1, tags, card: null })
 const land = (name: string, qty: number, ...tags: string[]): DeckLine => ({
@@ -67,4 +67,8 @@ test('rejected swaps do not pair', () => {
   const p = plan([line('A', 'swap-out')], [line('X')], [swap('A', 'X', 'rejected')])
   assert.equal(p.pairs.length, 0)
   assert.equal(p.rejected.length, 1)
+})
+
+test('swap status is hidden from the visible tags', () => {
+  assert.deepEqual(visibleTags(line('A', 'ramp', 'swap-out')), ['ramp'])
 })

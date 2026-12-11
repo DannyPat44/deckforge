@@ -1,4 +1,5 @@
 import type { Card, DeckLine } from '../types'
+import { visibleTags } from './swaps'
 
 // Priority order: first matching type in the type_line wins the group.
 const CATEGORY_ORDER = [
@@ -85,7 +86,8 @@ const UNTAGGED = 'Untagged'
 export function groupByTag(lines: DeckLine[], sortMode: SortMode = 'name'): [string, DeckLine[]][] {
   const groups = new Map<string, DeckLine[]>()
   for (const line of lines) {
-    const tags = line.tags && line.tags.length > 0 ? line.tags : [UNTAGGED]
+    const visible = visibleTags(line)
+    const tags = visible.length > 0 ? visible : [UNTAGGED]
     for (const tag of tags) {
       if (!groups.has(tag)) groups.set(tag, [])
       groups.get(tag)!.push(line)
