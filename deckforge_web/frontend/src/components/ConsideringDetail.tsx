@@ -13,7 +13,6 @@ interface Props {
   picking: boolean
   availability: DeckAvailability | null
   onAction: (action: SwapAction) => Promise<boolean>
-  onDiscuss: (draft: string) => void
   onPropose: (out: string, into: string) => void
   onChangePair: (out: string) => void
   onMoveToDeck: (name: string) => void
@@ -29,7 +28,6 @@ export default function ConsideringDetail({
   picking,
   availability,
   onAction,
-  onDiscuss,
   onPropose,
   onChangePair,
   onMoveToDeck,
@@ -116,17 +114,6 @@ export default function ConsideringDetail({
               <button onClick={() => ask('tags')}>Edit tags</button>
             </>
           )}
-          <button
-            onClick={() =>
-              onDiscuss(
-                pair
-                  ? `About swapping ${pair.out.name} for ${pair.replacement.name}: `
-                  : `About ${cutting ? 'cutting' : 'adding'} ${line.name}: `,
-              )
-            }
-          >
-            Discuss
-          </button>
         </div>
       )}
       {asking === 'reject' && (

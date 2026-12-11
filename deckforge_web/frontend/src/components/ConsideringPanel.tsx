@@ -24,7 +24,6 @@ interface Props {
   onHide: () => void
   availability: DeckAvailability | null
   onAction: (action: SwapAction) => Promise<boolean>
-  onDiscuss: (draft: string) => void
   onAdd: (card: Card) => void
   onMoveToDeck: (name: string) => void
   onRemove: (name: string) => void
@@ -43,7 +42,6 @@ export default function ConsideringPanel({
   onHide,
   availability,
   onAction,
-  onDiscuss,
   onAdd,
   onMoveToDeck,
   onRemove,
@@ -170,7 +168,6 @@ export default function ConsideringPanel({
             picking={picking !== null}
             availability={availability}
             onAction={onAction}
-            onDiscuss={onDiscuss}
             onPropose={propose}
             onChangePair={(out) => {
               setSelected({ board: 'main', name: out })

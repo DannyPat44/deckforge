@@ -9,8 +9,6 @@ interface Props {
   placeholder?: string
   initialPrompt?: string
   autoRun?: boolean
-  // Text to start a message with; a new object each time it's requested.
-  draft?: { text: string } | null
 }
 
 interface Exchange {
@@ -30,7 +28,6 @@ export default function ClaudeCommandBar({
   placeholder,
   initialPrompt,
   autoRun,
-  draft,
 }: Props) {
   const [prompt, setPrompt] = useState(initialPrompt ?? '')
   const [history, setHistory] = useState<Exchange[]>([])
@@ -39,7 +36,6 @@ export default function ClaudeCommandBar({
   const [sessionId, setSessionId] = useState<string | undefined>(undefined)
   const jobIdRef = useRef<string | null>(null)
   const pollTimer = useRef<number | undefined>(undefined)
-  const inputRef = useRef<HTMLInputElement>(null)
   const historyEndRef = useRef<HTMLDivElement>(null)
   const autoRanRef = useRef(false)
 
@@ -54,13 +50,6 @@ export default function ClaudeCommandBar({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  useEffect(() => {
-    if (!draft) return
-    setPrompt(draft.text)
-    inputRef.current?.scrollIntoView({ block: 'center' })
-    inputRef.current?.focus()
-  }, [draft])
 
   useEffect(() => {
     historyEndRef.current?.scrollIntoView({ block: 'nearest' })
@@ -194,7 +183,6 @@ export default function ClaudeCommandBar({
 
       <div className="claude-command-input-row">
         <input
-          ref={inputRef}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && run()}

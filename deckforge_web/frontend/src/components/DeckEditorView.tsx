@@ -34,7 +34,6 @@ export default function DeckEditorView() {
   const revision = deck?.revision
   const [refreshing, setRefreshing] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [chatDraft, setChatDraft] = useState<{ text: string } | null>(null)
   const [showImport, setShowImport] = useState(false)
   const [savingAssembled, setSavingAssembled] = useState(false)
   const [sortMode, setSortMode] = usePersistedChoice<SortMode>('deckforge.sortMode', SORT_MODES, 'name')
@@ -212,7 +211,7 @@ export default function DeckEditorView() {
 
       <DeckContextPanel value={deck.theme} issues={deck.context_issues} onSave={handleContextSave} />
 
-      <ClaudeCommandBar deckContext={deck.name} draft={chatDraft} onDone={reload} />
+      <ClaudeCommandBar deckContext={deck.name} onDone={reload} />
 
       {showImport && (
         <ImportModal
@@ -279,7 +278,6 @@ export default function DeckEditorView() {
           onHide={() => showPanel(false)}
           availability={availability}
           onAction={handleSwap}
-          onDiscuss={(text) => setChatDraft({ text })}
           onAdd={(card) => handleAdd('side', card)}
           onMoveToDeck={(cardName) => handleMove('side', cardName)}
           onRemove={(cardName) => handleRemove('side', cardName)}
