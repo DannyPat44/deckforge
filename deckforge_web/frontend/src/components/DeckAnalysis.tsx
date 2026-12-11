@@ -92,49 +92,48 @@ function CurveChart({ stats }: { stats: CurveStats }) {
   )
 }
 
+const names = (cards: string[]) => cards.join(' · ')
+
+function LandFact({ text, children }: { text: string; children: (string | false)[] }) {
+  const tip = children.filter(Boolean).join('\n')
+  return (
+    <strong className={tip ? 'has-tip' : undefined} data-tip={tip || undefined}>
+      {text}
+    </strong>
+  )
+}
+
 function CurveDetails({ stats }: { stats: CurveStats }) {
   const modal = stats.modal_lands
   const later = stats.becomes_land
   const { always, sometimes } = stats.tapped_lands
+  const tapped = always.length + sometimes.length
   const tags = Object.entries(stats.average_by_tag).sort((a, b) => a[1] - b[1])
   return (
     <>
       <div className="stats-block">
         <h4>Lands</h4>
         <p className="land-counts">
-          <strong>{stats.lands}</strong> lands
-          {modal.length > 0 && (
-            <span className="has-tip" data-tip={modal.join(', ')}>
-              {' '}
-              + <strong>{modal.length}</strong> {modal.length === 1 ? 'card' : 'cards'} that can be
-              {modal.length === 1 ? ' a land' : ' lands'}
-            </span>
+          <LandFact text={modal.length > 0 ? `${stats.lands}–${stats.lands + modal.length} lands` : `${stats.lands} lands`}>
+            {[
+              modal.length > 0 && `Can also be played as lands: ${names(modal)}.`,
+              later.length > 0 && `Can become lands later, not counted: ${names(later)}.`,
+            ]}
+          </LandFact>
+          {tapped > 0 && (
+            <>
+              {' · '}
+              <LandFact text={`${tapped} can enter tapped`}>
+                {[
+                  always.length > 0 && `Always: ${names(always)}.`,
+                  sometimes.length > 0 && `Sometimes: ${names(sometimes)}.`,
+                ]}
+              </LandFact>
+            </>
           )}
         </p>
-        {later.length > 0 && (
-          <p className="land-counts">
-            <span className="has-tip" data-tip={`${later.join(', ')}. Not counted in the odds below`}>
-              <strong>{later.length}</strong> more can become {later.length === 1 ? 'a land' : 'lands'} later
-            </span>
-          </p>
-        )}
-        {always.length + sometimes.length > 0 && (
-          <p className="land-counts">
-            Enter tapped:{' '}
-            <span className="has-tip" data-tip={always.join(', ') || 'None'}>
-              <strong>{always.length}</strong> always
-            </span>
-            ,{' '}
-            <span className="has-tip" data-tip={sometimes.join(', ') || 'None'}>
-              <strong>{sometimes.length}</strong> sometimes
-            </span>
-          </p>
-        )}
         <h5>Odds from lands alone</h5>
         <StatRows rows={stats.odds.map((o) => [o.label, percent(o)])} />
-        {modal.length > 0 && (
-          <p className="land-note">Ranges run from lands only to also playing those cards as lands.</p>
-        )}
       </div>
       {tags.length > 0 && (
         <div className="stats-block">
