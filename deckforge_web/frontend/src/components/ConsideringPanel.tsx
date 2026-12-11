@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Availability, BoardName, Card, Deck, DeckAvailability, DeckLine, Swap, SwapAction } from '../types'
 import type { GroupMode, SortMode } from '../lib/cardStats'
 import { planSwaps, type SwapGroup } from '../lib/swaps'
-import { UNTAGGED } from '../lib/tags'
+import { OTHER_TAGS, UNTAGGED } from '../lib/tags'
 import AvailabilityIcon from './AvailabilityIcon'
 import CardSearchBar from './CardSearchBar'
 import ConsideringDetail from './ConsideringDetail'
@@ -17,6 +17,7 @@ interface Props {
   deck: Deck
   groupMode: GroupMode
   sortMode: SortMode
+  hiddenTags: readonly string[]
   open: boolean
   scrollOnOpen: boolean
   onHide: () => void
@@ -35,6 +36,7 @@ export default function ConsideringPanel({
   deck,
   groupMode,
   sortMode,
+  hiddenTags,
   open,
   scrollOnOpen,
   onHide,
@@ -57,7 +59,7 @@ export default function ConsideringPanel({
     if (open && scrollOnOpen) header.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [open, scrollOnOpen])
 
-  const { cuts, pairs, groups, rejected } = planSwaps(deck, groupMode, sortMode)
+  const { cuts, pairs, groups, rejected } = planSwaps(deck, groupMode, sortMode, hiddenTags)
 
   const pairOf = ({ board, name }: Selection) =>
     pairs.find((p) => (board === 'main' ? p.out.name : p.replacement.name) === name)
@@ -185,7 +187,7 @@ export default function ConsideringPanel({
 const shortName = (line: DeckLine) => line.name.split(' // ')[0]
 
 function GroupCount({ group }: { group: SwapGroup }) {
-  if (group.name === UNTAGGED) return null
+  if (group.name === UNTAGGED || group.name === OTHER_TAGS) return null
   return (
     <span className="job-count">
       {group.now} in deck

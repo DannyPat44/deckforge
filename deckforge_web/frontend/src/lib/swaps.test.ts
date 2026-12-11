@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Card, DeckLine, Swap } from '../types.ts'
-import type { GroupMode, SortMode } from './cardStats.ts'
+import { groupByTag, type GroupMode, type SortMode } from './cardStats.ts'
 import { jobsOf, planSwaps } from './swaps.ts'
 import { visibleTags } from './tags.ts'
 
@@ -23,7 +23,8 @@ const plan = (
   swaps: Swap[] = [],
   groupMode: GroupMode = 'tag',
   sortMode: SortMode = 'name',
-) => planSwaps({ main, side, swaps, commander: 'Boss' }, groupMode, sortMode)
+  hiddenTags: string[] = [],
+) => planSwaps({ main, side, swaps, commander: 'Boss' }, groupMode, sortMode, hiddenTags)
 const group = (p: ReturnType<typeof plan>, job: string) => p.groups.find((g) => g.name === job)!
 
 test('a card is listed under every job it does', () => {
@@ -105,4 +106,13 @@ test('cards follow the chosen sort', () => {
   const names = (sort: SortMode) => plan([], side, [], 'type', sort).groups[0].considering.map((l) => l.name)
   assert.deepEqual(names('name'), ['A', 'B'])
   assert.deepEqual(names('cmc'), ['B', 'A'])
+})
+
+test('hidden tags lose their group, but no card is lost', () => {
+  const main = [line('A', 'ramp'), line('B', 'draw', 'ramp', 'swap-out'), line('C')]
+  const groups = groupByTag(main, 'name', ['ramp']).map(([tag, lines]) => [tag, lines.map((l) => l.name)])
+  assert.deepEqual(groups, [['draw', ['B']], ['Other tags', ['A']], ['Untagged', ['C']]])
+
+  const p = plan(main, [line('X', 'ramp'), land('L', 1, 'ramp')], [], 'tag', 'name', ['ramp'])
+  assert.deepEqual(p.groups.map((g) => g.name), ['draw', 'Lands', 'Other tags'])
 })

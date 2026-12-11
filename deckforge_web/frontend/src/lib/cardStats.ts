@@ -1,5 +1,5 @@
 import type { Card, DeckLine } from '../types'
-import { UNTAGGED, visibleTags } from './tags.ts'
+import { OTHER_TAGS, tagGroups, UNTAGGED } from './tags.ts'
 
 // Priority order: first matching type in the type_line wins the group.
 export const CATEGORY_ORDER = [
@@ -81,18 +81,22 @@ export type GroupMode = (typeof GROUP_MODES)[number]
  * whether you're reviewing removal or wincons) — untagged cards land in a
  * single "Untagged" bucket.
  */
-export function groupByTag(lines: DeckLine[], sortMode: SortMode = 'name'): [string, DeckLine[]][] {
+export function groupByTag(
+  lines: DeckLine[],
+  sortMode: SortMode,
+  hiddenTags: readonly string[],
+): [string, DeckLine[]][] {
   const groups = new Map<string, DeckLine[]>()
   for (const line of lines) {
-    const visible = visibleTags(line)
-    const tags = visible.length > 0 ? visible : [UNTAGGED]
-    for (const tag of tags) {
+    for (const tag of tagGroups(line, hiddenTags)) {
       if (!groups.has(tag)) groups.set(tag, [])
       groups.get(tag)!.push(line)
     }
   }
-  const tagNames = [...groups.keys()].filter((t) => t !== UNTAGGED).sort((a, b) => a.localeCompare(b))
-  if (groups.has(UNTAGGED)) tagNames.push(UNTAGGED)
+  const last = [OTHER_TAGS, UNTAGGED]
+  const tagNames = [...groups.keys()].sort(
+    (a, b) => last.indexOf(a) - last.indexOf(b) || a.localeCompare(b),
+  )
   return tagNames.map((tag) => [tag, sortLines(groups.get(tag)!, sortMode)])
 }
 

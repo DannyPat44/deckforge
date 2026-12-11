@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import type { BoardName, Card, CurveStats, Deck, DeckAvailability, DeckLine, SwapAction } from '../types'
 import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
 import { isCut, SWAP_OUT } from '../lib/tags'
+import { useHiddenTags } from '../lib/useHiddenTags'
 import { useDeck } from '../lib/useDeck'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
@@ -16,6 +17,7 @@ import {
   refreshDeck,
 } from '../api/client'
 import DeckColumn from './DeckColumn'
+import TagFilter from './TagFilter'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
 import DeckAnalysis from './DeckAnalysis'
@@ -37,6 +39,7 @@ export default function DeckEditorView() {
   const [savingAssembled, setSavingAssembled] = useState(false)
   const [sortMode, setSortMode] = usePersistedChoice<SortMode>('deckforge.sortMode', SORT_MODES, 'name')
   const [groupMode, setGroupMode] = usePersistedChoice<GroupMode>('deckforge.groupMode', GROUP_MODES, 'type')
+  const [hiddenTags, setHiddenTags] = useHiddenTags(name)
   const [panel, setPanel] = usePersistedChoice('deckforge.considering', ['open', 'closed'] as const, 'closed')
   // Only a click animates the panel; arriving on the page with it open doesn't.
   const [panelMoved, setPanelMoved] = useState(false)
@@ -244,6 +247,9 @@ export default function DeckEditorView() {
             <option value="type">Sort: Type</option>
             <option value="price">Sort: Price</option>
           </select>
+          {groupMode === 'tag' && (
+            <TagFilter deck={deck} hidden={hiddenTags} onChange={setHiddenTags} />
+          )}
           <AvailabilityLegend />
         </div>
         <DeckColumn
@@ -253,6 +259,7 @@ export default function DeckEditorView() {
           availability={availability?.main}
           sortMode={sortMode}
           groupMode={groupMode}
+          hiddenTags={hiddenTags}
           commander={deck.commander}
           onAdd={handleAdd}
           onQtyChange={handleQtyChange}
@@ -266,6 +273,7 @@ export default function DeckEditorView() {
           deck={deck}
           groupMode={groupMode}
           sortMode={sortMode}
+          hiddenTags={hiddenTags}
           open={panel === 'open'}
           scrollOnOpen={panelMoved}
           onHide={() => showPanel(false)}
