@@ -1586,6 +1586,80 @@
   color: var(--danger);
 }
 
+.claude-reply {
+  overflow-wrap: anywhere;
+}
+
+.claude-reply > :first-child {
+  margin-top: 0;
+}
+
+.claude-reply > :last-child {
+  margin-bottom: 0;
+}
+
+.claude-reply p,
+.claude-reply ul,
+.claude-reply ol {
+  margin: 8px 0;
+}
+
+.claude-reply ul,
+.claude-reply ol {
+  padding-left: 22px;
+}
+
+.claude-reply :is(h1, h2, h3, h4, h5, h6) {
+  margin: 16px 0 6px;
+  color: var(--text-h);
+  font-size: 15px;
+}
+
+.claude-reply strong {
+  color: var(--text-h);
+}
+
+.claude-reply code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent-bg);
+  font-size: 13px;
+}
+
+.claude-reply pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.claude-reply pre code {
+  padding: 0;
+  background: none;
+}
+
+.claude-reply blockquote {
+  margin: 8px 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+}
+
+.claude-reply-table {
+  overflow-x: auto;
+  margin: 10px 0;
+}
+
+.claude-reply table {
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.claude-reply :is(th, td) {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
 .claude-command-meta {
   margin-top: 6px;
   font-size: 12px;
