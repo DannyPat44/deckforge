@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import type { DeckLine, Card } from '../types'
+import type { Availability, DeckLine, Card } from '../types'
+import AvailabilityIcon from './AvailabilityIcon'
+import CopyNameButton from './CopyNameButton'
 import CardDetailPanel from './CardDetailPanel'
 import ManaCost from './ManaCost'
 
 interface Props {
   line: DeckLine
+  availability?: Availability
   moveLabel: string
   isCommander?: boolean
   onSetCommander?: () => void
@@ -17,6 +20,7 @@ interface Props {
 
 export default function CardRowEditable({
   line,
+  availability,
   moveLabel,
   isCommander,
   onSetCommander,
@@ -68,9 +72,14 @@ export default function CardRowEditable({
         </button>
       </div>
 
-      <button className="row-name" onClick={() => setShowDetail(true)} title={line.name}>
-        {line.name}
-      </button>
+      <AvailabilityIcon availability={availability} />
+
+      <div className="row-name-cell">
+        <button className="row-name" onClick={() => setShowDetail(true)} title={line.name}>
+          {line.name}
+        </button>
+        <CopyNameButton name={line.name} />
+      </div>
 
       <ManaCost cost={line.card?.mana_cost} className="row-mana" />
 
@@ -104,7 +113,7 @@ export default function CardRowEditable({
           <button
             className="row-tags-edit"
             onClick={startEditingTags}
-            title="Edit tags"
+            data-tip="Edit tags"
             aria-label="Edit tags"
           >
             {tags.length > 0 ? '+' : '+ tag'}
@@ -116,18 +125,18 @@ export default function CardRowEditable({
         <button
           className={`card-commander-toggle ${isCommander ? 'active' : ''}`}
           onClick={onSetCommander}
-          title={isCommander ? 'Unset as commander' : 'Set as commander'}
+          data-tip={isCommander ? 'Unset as commander' : 'Set as commander'}
           aria-label={isCommander ? 'Unset as commander' : 'Set as commander'}
         >
           ♛
         </button>
       )}
 
-      <button className="card-move" onClick={onMove} title={moveLabel} aria-label={moveLabel}>
+      <button className="card-move" onClick={onMove} data-tip={moveLabel} aria-label={moveLabel}>
         ⇄
       </button>
 
-      <button className="card-remove" onClick={onRemove} title="Remove card" aria-label="Remove card">
+      <button className="card-remove" onClick={onRemove} data-tip="Remove card" aria-label="Remove card">
         🗑
       </button>
 

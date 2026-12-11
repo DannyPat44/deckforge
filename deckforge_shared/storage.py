@@ -8,6 +8,7 @@ and, for a deck being re-imported over, on what a re-import KEEPS.
 
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from deckforge_shared.decklist_text import _primary_face
@@ -165,6 +166,34 @@ def _load_collection(collection_name: str = DEFAULT_COLLECTION) -> list:
     if not path.exists():
         return []
     return json.loads(path.read_text())
+
+
+@dataclass(frozen=True)
+class OwnedPrinting:
+    scryfall_id: str
+    foil: bool  # every owned copy of this printing is foil
+
+
+def owned_printings(entries: list) -> dict[str, OwnedPrinting]:
+    """
+    {card key: the printing to show for it}: the one with the most copies,
+    or the first listed on a tie.
+    """
+    out = {}
+    for entry in entries:
+        copies: dict[str, int] = {}
+        nonfoil = set()
+        for p in entry.get("printings") or []:
+            scryfall_id = p.get("scryfall_id")
+            if not scryfall_id or p.get("is_token"):
+                continue
+            copies[scryfall_id] = copies.get(scryfall_id, 0) + p.get("qty", 1)
+            if not p.get("foil"):
+                nonfoil.add(scryfall_id)
+        if copies:
+            best = max(copies, key=lambda i: copies[i])
+            out[_card_key(entry.get("name"))] = OwnedPrinting(best, best not in nonfoil)
+    return out
 
 
 def _save_collection(entries: list, collection_name: str = DEFAULT_COLLECTION) -> None:

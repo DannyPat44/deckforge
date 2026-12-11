@@ -45,6 +45,7 @@ export interface Deck {
   assembled: boolean
   main: DeckLine[]
   side: DeckLine[]
+  context_issues: string[]
 }
 
 export interface DeckSummary {
@@ -53,9 +54,38 @@ export interface DeckSummary {
   main_count: number
   side_count: number
   assembled: boolean
+  context_issues: string[]
 }
 
 export type BoardName = 'main' | 'side'
+
+export type AvailabilityStatus = 'owned' | 'in_use' | 'ordered' | 'friend' | 'buy'
+
+export interface Availability {
+  status: AvailabilityStatus
+  detail: string
+}
+
+export type DeckAvailability = Record<BoardName, Record<string, Availability>>
+
+// Chances, with and without spells that can be played as lands.
+export interface LandOdds {
+  lands_only: number
+  with_modal: number
+}
+
+export interface CurveStats {
+  lands: number
+  modal_lands: string[]
+  tapped_lands: { always: string[]; sometimes: string[] }
+  average_mana_value: number
+  median_mana_value: number
+  total_mana_value: number
+  by_mana_value: Record<string, { permanents: number; spells: number; on_curve: LandOdds | null }>
+  colors: Record<string, { symbols: number; sources: number }>
+  average_by_tag: Record<string, number>
+  odds: (LandOdds & { label: string })[]
+}
 
 export interface ClaudeCommandStatus {
   status: 'running' | 'done' | 'cancelled'

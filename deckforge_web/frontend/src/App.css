@@ -157,6 +157,15 @@
   font-size: 14px;
 }
 
+.deck-context-flag {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border: 1px solid #c98a1b;
+  border-radius: 999px;
+  color: #c98a1b;
+  font-size: 12px;
+}
+
 .deck-context-actions {
   display: flex;
   gap: 8px;
@@ -367,10 +376,11 @@
 }
 
 .deck-view-controls {
+  grid-area: controls;
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
 .theme-input {
@@ -403,8 +413,8 @@
 
 .deck-columns {
   display: grid;
-  grid-template-columns: 1fr 300px;
-  grid-template-areas: 'main stats' 'side stats';
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-areas: 'controls preview' 'main preview' 'side preview';
   gap: 24px;
   align-items: start;
 }
@@ -420,14 +430,16 @@
   border-top: 1px solid var(--border);
 }
 
-.stats-sidebar {
-  grid-area: stats;
+.preview-block {
+  grid-area: preview;
+  position: sticky;
+  top: 16px;
 }
 
 @media (max-width: 900px) {
   .deck-columns {
-    grid-template-columns: 1fr;
-    grid-template-areas: 'main' 'side' 'stats';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'controls' 'main' 'side' 'preview';
   }
 }
 
@@ -469,12 +481,11 @@
 }
 
 /* Stats sidebar */
-.stats-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  position: sticky;
-  top: 16px;
+.deck-analysis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+  margin: 20px 0;
 }
 
 .stats-block {
@@ -485,6 +496,7 @@
 }
 
 .stats-block h4 {
+  margin-top: 0;
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -496,7 +508,6 @@
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  height: 80px;
 }
 
 .curve-bar-col {
@@ -504,21 +515,93 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  height: 100%;
-  justify-content: flex-end;
   gap: 4px;
 }
 
 .curve-bar {
   width: 100%;
-  min-height: 2px;
-  background: var(--accent);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: 2px 2px 0 0;
+}
+
+.curve-count {
+  font-size: 10px;
+  color: var(--text-h);
+}
+
+.curve-permanents {
+  background: var(--accent);
+}
+
+.curve-spells {
+  background: #2f9bb3;
+}
+
+.curve-key {
+  margin: 8px 0 0;
+  font-size: 11px;
+}
+
+.curve-key span {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.curve-key span + span {
+  margin-left: 10px;
 }
 
 .curve-label {
   font-size: 10px;
   opacity: 0.6;
+}
+
+.curve-summary {
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+
+.stats-block h5 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.land-counts,
+.land-note {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+
+.land-note {
+  margin-top: 8px;
+  opacity: 0.6;
+}
+
+.has-tip {
+  border-bottom: 1px dotted currentColor;
+}
+
+.stat-rows {
+  margin: 0;
+  font-size: 12px;
+}
+
+.stat-rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.stat-rows dd {
+  margin: 0;
+  white-space: nowrap;
+  color: var(--text-h);
 }
 
 .color-row {
@@ -656,6 +739,97 @@
   opacity: 0.7;
 }
 
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 20;
+  width: max-content;
+  max-width: 240px;
+  padding: 5px 9px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 30%);
+  color: var(--text-h);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.availability[data-tip]:hover::after,
+.availability-legend [data-tip]:hover::after {
+  left: 0;
+  transform: none;
+}
+
+/* A faded control would fade its tooltip too. */
+.card-row-compact button[data-tip]:hover,
+.card-row-compact button[data-tip]:focus-visible {
+  opacity: 1;
+}
+
+/* Where each card would come from */
+.availability {
+  display: inline-flex;
+  flex: 0 0 16px;
+}
+
+.availability-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.availability-owned {
+  color: #3f9d6b;
+}
+
+.availability-in_use {
+  color: #c98a1b;
+}
+
+.availability-ordered {
+  color: #2f9bb3;
+}
+
+.availability-friend {
+  color: #5b8def;
+}
+
+.availability-buy {
+  color: var(--danger);
+}
+
+.availability-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.availability-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* Compact card row */
 .card-row-compact {
   display: flex;
@@ -694,8 +868,55 @@
   text-align: center;
 }
 
-.row-name {
+.row-name-cell {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row-copy {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: none;
+  background: none;
+  color: var(--text);
+  opacity: 0;
+}
+
+.row-copy svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-row-compact:hover .row-copy,
+.row-copy:focus-visible {
+  opacity: 0.6;
+}
+
+.card-row-compact .row-copy:hover,
+.card-row-compact .row-copy.copied,
+.card-row-compact .row-copy.failed {
+  opacity: 1;
+}
+
+.row-copy.copied {
+  color: #3f9d6b;
+}
+
+.row-copy.failed {
+  color: var(--danger);
+}
+
+.row-name {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

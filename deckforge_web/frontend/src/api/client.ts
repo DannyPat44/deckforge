@@ -1,4 +1,4 @@
-import type { Card, ClaudeCommandStatus, Deck, DeckCard, DeckSummary } from '../types'
+import type { Card, ClaudeCommandStatus, CurveStats, Deck, DeckAvailability, DeckCard, DeckSummary } from '../types'
 
 const BASE = '/api'
 
@@ -34,6 +34,14 @@ export function createDeck(name: string, theme = ''): Promise<Deck> {
 
 export function getDeck(name: string): Promise<Deck> {
   return request(`/decks/${encodeURIComponent(name)}`)
+}
+
+export function getAvailability(name: string): Promise<DeckAvailability> {
+  return request(`/decks/${encodeURIComponent(name)}/availability`)
+}
+
+export function getCurve(name: string): Promise<CurveStats | null> {
+  return request(`/decks/${encodeURIComponent(name)}/curve`)
 }
 
 export function saveDeck(

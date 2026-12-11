@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import type { BoardName, Card, Deck, DeckLine } from '../types'
+import type { BoardName, Card, CurveStats, Deck, DeckAvailability, DeckLine } from '../types'
 import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
   exportDeckAndOpenMoxfield,
+  getAvailability,
+  getCurve,
   getDeck,
   importReplaceDeck,
   importReplaceDeckFromMoxfield,
@@ -14,8 +16,10 @@ import {
 import DeckColumn from './DeckColumn'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
-import DeckStatsSidebar from './DeckStatsSidebar'
+import CardPreview from './CardPreview'
+import DeckAnalysis from './DeckAnalysis'
 import DeckContextPanel from './DeckContextPanel'
+import { AvailabilityLegend } from './AvailabilityIcon'
 import DeckHeader from './DeckHeader'
 
 export default function DeckEditorView() {
@@ -30,7 +34,21 @@ export default function DeckEditorView() {
   const [sortMode, setSortMode] = usePersistedChoice<SortMode>('deckforge.sortMode', SORT_MODES, 'name')
   const [groupMode, setGroupMode] = usePersistedChoice<GroupMode>('deckforge.groupMode', GROUP_MODES, 'type')
   const [previewCard, setPreviewCard] = useState<Card | null>(null)
+  const [availability, setAvailability] = useState<DeckAvailability | null>(null)
+  const [curve, setCurve] = useState<CurveStats | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
+
+  // The symbols and curve are extra information: without them the deck still works.
+  const loadDeckInfo = useCallback(() => {
+    getAvailability(name)
+      .then(setAvailability)
+      .catch(() => setAvailability(null))
+    getCurve(name)
+      .then(setCurve)
+      .catch(() => setCurve(null))
+  }, [name])
+
+  useEffect(loadDeckInfo, [loadDeckInfo])
 
   useEffect(() => {
     let cancelled = false
@@ -51,10 +69,15 @@ export default function DeckEditorView() {
           side: next.side.map(({ name, qty, tags }) => ({ name, qty, tags })),
           theme: next.theme,
           commander: next.commander,
-        }).catch((e) => setError(e.message))
+        })
+          .then(({ context_issues }) => {
+            setDeck((prev) => (prev ? { ...prev, context_issues } : prev))
+            loadDeckInfo()
+          })
+          .catch((e) => setError(e.message))
       }, 500)
     },
-    [name],
+    [name, loadDeckInfo],
   )
 
   const update = (mutate: (d: Deck) => Deck) => {
@@ -164,6 +187,7 @@ export default function DeckEditorView() {
         assembled,
       })
       setDeck((prev) => (prev ? { ...prev, assembled: saved.assembled } : prev))
+      loadDeckInfo()
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -214,9 +238,9 @@ export default function DeckEditorView() {
         onExport={handleExport}
       />
 
-      <DeckContextPanel value={deck.theme} onSave={handleContextSave} />
+      <DeckContextPanel value={deck.theme} issues={deck.context_issues} onSave={handleContextSave} />
 
-      <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck)} />
+      <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck).then(loadDeckInfo)} />
 
       {showImport && (
         <ImportModal
@@ -228,36 +252,40 @@ export default function DeckEditorView() {
               ? await importReplaceDeckFromMoxfield(name, url)
               : await importReplaceDeck(name, text!)
             setDeck(fresh)
+            loadDeckInfo()
           }}
         />
       )}
 
-      <div className="deck-view-controls">
-        <select
-          value={groupMode}
-          onChange={(e) => setGroupMode(e.target.value as GroupMode)}
-          aria-label="Group cards by"
-        >
-          <option value="type">Group: Type</option>
-          <option value="tag">Group: Tag</option>
-        </select>
-        <select
-          value={sortMode}
-          onChange={(e) => setSortMode(e.target.value as SortMode)}
-          aria-label="Sort cards by"
-        >
-          <option value="name">Sort: Name</option>
-          <option value="cmc">Sort: Mana Value</option>
-          <option value="type">Sort: Type</option>
-          <option value="price">Sort: Price</option>
-        </select>
-      </div>
+      <DeckAnalysis mainboard={deck.main} stats={curve} />
 
       <div className="deck-columns">
+        <div className="deck-view-controls">
+          <select
+            value={groupMode}
+            onChange={(e) => setGroupMode(e.target.value as GroupMode)}
+            aria-label="Group cards by"
+          >
+            <option value="type">Group: Type</option>
+            <option value="tag">Group: Tag</option>
+          </select>
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as SortMode)}
+            aria-label="Sort cards by"
+          >
+            <option value="name">Sort: Name</option>
+            <option value="cmc">Sort: Mana Value</option>
+            <option value="type">Sort: Type</option>
+            <option value="price">Sort: Price</option>
+          </select>
+          <AvailabilityLegend />
+        </div>
         <DeckColumn
           title="Mainboard"
           board="main"
           lines={deck.main}
+          availability={availability?.main}
           sortMode={sortMode}
           groupMode={groupMode}
           commander={deck.commander}
@@ -273,6 +301,7 @@ export default function DeckEditorView() {
           title="Sideboard"
           board="side"
           lines={deck.side}
+          availability={availability?.side}
           sortMode={sortMode}
           groupMode={groupMode}
           onAdd={handleAdd}
@@ -282,7 +311,7 @@ export default function DeckEditorView() {
           onTagsChange={handleTagsChange}
           onHoverCard={setPreviewCard}
         />
-        <DeckStatsSidebar mainboard={deck.main} previewCard={previewCard ?? commanderCard} />
+        <CardPreview card={previewCard ?? commanderCard} />
       </div>
     </div>
   )

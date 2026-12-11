@@ -196,8 +196,8 @@ tags for you — that's the point where your judgment matters. Workflow:
    the cards (commander identity, dominant colors, repeated mechanics).
 2. Assign each card 1–3 short lowercase functional tags relative to that
    theme. Use a consistent, compact vocabulary rather than inventing a new
-   tag per card — reach for: `ramp`, `removal`, `wincon`, `protection`,
-   `card-draw`, `sac-outlet`, `tutor`, `combo-piece`,
+   tag per card — reach for: `ramp`, `removal`, `protection`,
+   `card-draw`, `sac-outlet`, `tutor`,
    `synergy-payoff`, `interaction`, `recursion`. Add a new tag only when
    none of these fit.
 3. Call `deck_save` with the same mainboard/sideboard but each card's
@@ -209,6 +209,14 @@ untagged (`tags: []`) unless the person asks for a role tag on one.
 Never tag the commander, with `commander` or any role tag, and leave
 `commander` out of the tag vocabulary and role counts: the deck's `commander`
 field already says which card it is. Save it with `tags: []`.
+
+Never use a `wincon` or `combo` tag. Tags say what job a card does or its swap
+status; the deck context says how the deck wins (WINCONS) and which cards
+combine (COMBOS). Tag those cards with their job instead.
+
+Mark a mainboard card to cut with `swap-out` and a sideboard card to add with
+`swap-in`. Never tag where a card would come from (owned, a friend, to buy):
+the deck editor shows that from the collections, so a tag would go stale.
 
 ## Deck context
 
@@ -234,6 +242,9 @@ RULES:
 SYNERGIES:
 - Card + Card: what to do, or what doesn't work.
 
+CURVE:
+- Area: what the curve needs and why.
+
 IMPROVEMENTS:
 - Area: what is weak and how to fix it.
 
@@ -242,12 +253,21 @@ LIMITS:
 ```
 
 Only the summary is required: one sentence, 140 characters. Sections keep this
-order, and limits are 6, 5, 5, 4, 4 and 3 items. Aim for 200 words; the maximum is
+order, and limits are 6, 5, 5, 4, 3, 4 and 3 items. Aim for 200 words; the maximum is
 300. COMBOS lists every card that must be in play, and only mainboard cards.
 SYNERGIES is for non-obvious plays and common mistakes.
+CURVE is the judgment, not the numbers: which turns are crowded or empty, what
+the commander's cost and any discounts change. Read `mana_curve` from
+`deck_context` first; it is recomputed from the current cards, so a count typed
+into the context would go stale.
 IMPROVEMENTS says what the deck needs more or less of. The cards to cut or add
-are tags (`swap-out`, `owned-swap`, `from-chad`, `planned-swap`), not a list
-here.
+are tags (`swap-out` and `swap-in`), not a list here.
+
+Before saving, look up every card the context names, even ones you know
+(`scryfall_search` takes several at once: `!"Card One" or !"Card Two"`), and
+check each claim against the text. When a tool returns `context_issues`, tell
+the person and offer to fix them. Game Changer and bracket claims are checked
+against Scryfall's list.
 
 `deck_save` rejects a new or changed context that breaks this and says why. Fix
 the text and retry. Pass `allow_invalid_context=True` only when the person asks

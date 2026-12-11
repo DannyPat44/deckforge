@@ -78,6 +78,24 @@ def test_simplify_falls_back_to_the_front_face_for_double_faced_cards():
     assert simplified["image_url"] == "https://cards.example/front.jpg"
 
 
+def test_simplify_treats_a_reversible_printing_as_the_single_card_it_is():
+    """Scryfall names these "X // X" and leaves the card's details on the faces."""
+    face = {
+        "name": "Blood Crypt", "cmc": 0.0, "mana_cost": "", "type_line": "Land",
+        "oracle_text": "text", "image_uris": {"normal": "https://cards.example/front.jpg"},
+    }
+    simplified = _simplify_card({
+        "name": "Blood Crypt // Blood Crypt", "layout": "reversible_card", "id": "x",
+        "color_identity": ["B", "R"], "prices": {"usd": "12.87"}, "card_faces": [face, face],
+    })
+    assert simplified["name"] == "Blood Crypt"
+    assert simplified["cmc"] == 0.0
+    assert simplified["type_line"] == "Land"
+    assert simplified["oracle_text"] == "text"
+    assert simplified["price_usd"] == "12.87"
+    assert simplified["image_url"] == "https://cards.example/front.jpg"
+
+
 def test_simplify_of_a_card_with_no_prices_gives_none():
     simplified = _simplify_card({"name": "X"})
     assert simplified["price_usd"] is None

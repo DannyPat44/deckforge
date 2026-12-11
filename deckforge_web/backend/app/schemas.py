@@ -47,6 +47,7 @@ class DeckOut(BaseModel):
     assembled: bool = False
     main: list[DeckLineOut] = []
     side: list[DeckLineOut] = []
+    context_issues: list[str] = []
 
 
 class DeckSummary(BaseModel):
@@ -55,6 +56,7 @@ class DeckSummary(BaseModel):
     main_count: int = 0
     side_count: int = 0
     assembled: bool = False
+    context_issues: list[str] = []
 
 
 class DeckCreateIn(BaseModel):

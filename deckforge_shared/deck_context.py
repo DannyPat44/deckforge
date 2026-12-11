@@ -12,6 +12,7 @@ SECTIONS: dict[str, tuple[int, str, str]] = {
     "COMBOS": (5, r".+ \+ .+: .+", "Card + Card: result. Needs: anything else required"),
     "RULES": (5, r"When .+, .+", "When adding, cutting or comparing, do X because Y"),
     "SYNERGIES": (4, r".+ \+ .+: .+", "Card + Card: what to do or avoid"),
+    "CURVE": (3, r".+: .+", "Area: what the curve needs and why"),
     "IMPROVEMENTS": (4, r".+: .+", "Area: what is weak and how to fix it"),
     "LIMITS": (3, r".+", "Bracket, Game Changers or combo policy"),
 }
