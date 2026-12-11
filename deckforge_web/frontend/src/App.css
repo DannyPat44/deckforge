@@ -544,11 +544,17 @@
   top: 0;
   left: 0;
   z-index: 50;
-  width: 250px;
-  border-radius: 12px;
-  box-shadow: 0 8px 28px rgb(0 0 0 / 45%);
+  display: flex;
+  gap: 8px;
   pointer-events: none;
   animation: hover-preview-in 0.1s 0.15s backwards;
+}
+
+.hover-preview img {
+  width: 250px;
+  height: 350px;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 45%);
 }
 
 @keyframes hover-preview-in {
