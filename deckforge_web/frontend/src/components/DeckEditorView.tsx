@@ -247,9 +247,7 @@ export default function DeckEditorView() {
             <option value="type">Sort: Type</option>
             <option value="price">Sort: Price</option>
           </select>
-          {groupMode === 'tag' && (
-            <TagFilter deck={deck} hidden={hiddenTags} onChange={setHiddenTags} />
-          )}
+          <TagFilter deck={deck} shown={groupMode === 'tag'} hidden={hiddenTags} onChange={setHiddenTags} />
           <AvailabilityLegend />
         </div>
         <DeckColumn

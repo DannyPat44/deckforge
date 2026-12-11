@@ -4,12 +4,13 @@ import { visibleTags } from '../lib/tags'
 
 interface Props {
   deck: Deck
+  shown: boolean
   hidden: string[]
   onChange: (hidden: string[]) => void
 }
 
 /** Chooses which tags get their own group. */
-export default function TagFilter({ deck, hidden, onChange }: Props) {
+export default function TagFilter({ deck, shown, hidden, onChange }: Props) {
   const menu = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
@@ -32,11 +33,11 @@ export default function TagFilter({ deck, hidden, onChange }: Props) {
   }
   const tags = [...counts.keys()].sort((a, b) => a.localeCompare(b))
   if (tags.length === 0) return null
-  const shown = tags.filter((t) => !hidden.includes(t))
+  const picked = tags.filter((t) => !hidden.includes(t))
 
   return (
-    <details className="tag-filter" ref={menu}>
-      <summary>Tags: {shown.length === tags.length ? 'All' : `${shown.length} of ${tags.length}`}</summary>
+    <details className={`tag-filter ${shown ? '' : 'away'}`} ref={menu}>
+      <summary>Tags: {picked.length === tags.length ? 'All' : `${picked.length} of ${tags.length}`}</summary>
       <div className="tag-filter-menu">
         <div className="tag-filter-actions">
           <button className="link-button" onClick={() => onChange([])}>
