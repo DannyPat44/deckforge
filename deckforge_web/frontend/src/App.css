@@ -372,6 +372,11 @@
   text-align: left;
 }
 
+.card-choice-value {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
 .card-choice-remove {
   padding: 0 6px;
   border: none;
@@ -730,8 +735,7 @@
 @media (min-width: 1301px) {
   .considering-open .deck-columns {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'side controls' 'side main';
-    grid-template-rows: auto 1fr;
+    grid-template-areas: 'controls controls' 'side main';
   }
 }
 

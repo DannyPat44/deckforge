@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Deck, DeckAvailability, SwapAction } from '../types'
-import { SWAP_OUT, type SwapPair } from '../lib/swaps'
+import type { SwapPair } from '../lib/swaps'
+import { SWAP_OUT } from '../lib/tags'
 import type { Selection } from './ConsideringPanel'
 import CardDetailPanel from './CardDetailPanel'
 import ReplacementPicker from './ReplacementPicker'

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { BoardName, Card, CurveStats, Deck, DeckAvailability, DeckLine, SwapAction } from '../types'
 import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
-import { isCut, SWAP_OUT } from '../lib/swaps'
+import { isCut, SWAP_OUT } from '../lib/tags'
 import { useDeck } from '../lib/useDeck'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
@@ -260,6 +260,8 @@ export default function DeckEditorView() {
         {panel === 'open' && (
           <ConsideringPanel
             deck={deck}
+            groupMode={groupMode}
+            sortMode={sortMode}
             scrollIntoView={openedByClick.current}
             onHide={() => setPanel('closed')}
             availability={availability}

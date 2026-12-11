@@ -1,8 +1,8 @@
 import type { Card, DeckLine } from '../types'
-import { visibleTags } from './swaps'
+import { UNTAGGED, visibleTags } from './tags.ts'
 
 // Priority order: first matching type in the type_line wins the group.
-const CATEGORY_ORDER = [
+export const CATEGORY_ORDER = [
   'Planeswalker',
   'Battle',
   'Creature',
@@ -74,8 +74,6 @@ export function groupByCategory(
 
 export const GROUP_MODES = ['type', 'tag'] as const
 export type GroupMode = (typeof GROUP_MODES)[number]
-
-const UNTAGGED = 'Untagged'
 
 /**
  * Groups by tag rather than card type. A card with multiple tags appears in

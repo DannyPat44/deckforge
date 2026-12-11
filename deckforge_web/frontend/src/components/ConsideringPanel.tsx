@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Availability, BoardName, Card, Deck, DeckAvailability, DeckLine, Swap, SwapAction } from '../types'
-import { planSwaps, NO_JOB, type JobGroup } from '../lib/swaps'
+import type { GroupMode, SortMode } from '../lib/cardStats'
+import { planSwaps, type SwapGroup } from '../lib/swaps'
+import { UNTAGGED } from '../lib/tags'
 import AvailabilityIcon from './AvailabilityIcon'
 import CardSearchBar from './CardSearchBar'
 import ConsideringDetail from './ConsideringDetail'
+import ManaCost from './ManaCost'
 
 export interface Selection {
   board: BoardName
@@ -12,6 +15,8 @@ export interface Selection {
 
 interface Props {
   deck: Deck
+  groupMode: GroupMode
+  sortMode: SortMode
   scrollIntoView: boolean
   onHide: () => void
   availability: DeckAvailability | null
@@ -27,6 +32,8 @@ interface Props {
 
 export default function ConsideringPanel({
   deck,
+  groupMode,
+  sortMode,
   scrollIntoView,
   onHide,
   availability,
@@ -48,7 +55,7 @@ export default function ConsideringPanel({
     if (scrollIntoView) header.current?.scrollIntoView({ block: 'nearest' })
   }, [scrollIntoView])
 
-  const { cuts, pairs, groups, rejected } = planSwaps(deck)
+  const { cuts, pairs, groups, rejected } = planSwaps(deck, groupMode, sortMode)
 
   const pairOf = ({ board, name }: Selection) =>
     pairs.find((p) => (board === 'main' ? p.out.name : p.replacement.name) === name)
@@ -94,6 +101,7 @@ export default function ConsideringPanel({
           line={line}
           className={rowClass(row)}
           partner={partner}
+          sortMode={sortMode}
           source={board === 'side' ? availability?.side[line.name] : undefined}
           onClick={() => handleClick(row)}
           removeLabel={board === 'main' ? "Don't cut" : 'Stop considering'}
@@ -128,10 +136,10 @@ export default function ConsideringPanel({
           <p className="empty-hint">Search for cards to consider, or use ✂ on a card in your deck to cut it.</p>
         )}
         {groups.map((group) => (
-          <section className="job-group" key={group.job}>
+          <section className="job-group" key={group.name}>
             <div className="job-header">
-              <h4>{group.job}</h4>
-              <JobCount group={group} />
+              <h4>{group.name}</h4>
+              <GroupCount group={group} />
             </div>
             <div className="job-column">
               <span className="job-column-title">Cutting</span>
@@ -172,8 +180,8 @@ export default function ConsideringPanel({
 
 const shortName = (line: DeckLine) => line.name.split(' // ')[0]
 
-function JobCount({ group }: { group: JobGroup }) {
-  if (group.job === NO_JOB) return null
+function GroupCount({ group }: { group: SwapGroup }) {
+  if (group.name === UNTAGGED) return null
   return (
     <span className="job-count">
       {group.now} in deck
@@ -191,6 +199,7 @@ interface ChoiceProps {
   line: DeckLine
   className: string
   partner?: string
+  sortMode: SortMode
   source?: Availability
   removeLabel: string
   onClick: () => void
@@ -198,7 +207,7 @@ interface ChoiceProps {
   onHover: (card: Card | null) => void
 }
 
-function CardChoice({ line, className, partner, source, removeLabel, onClick, onRemove, onHover }: ChoiceProps) {
+function CardChoice({ line, className, partner, sortMode, source, removeLabel, onClick, onRemove, onHover }: ChoiceProps) {
   return (
     <div className={`card-choice ${className}`}>
       {source && <AvailabilityIcon availability={source} />}
@@ -215,6 +224,10 @@ function CardChoice({ line, className, partner, source, removeLabel, onClick, on
         </span>
         {partner && <span className="card-choice-partner">{partner}</span>}
       </button>
+      {sortMode === 'cmc' && <ManaCost cost={line.card?.mana_cost} className="card-choice-value" />}
+      {sortMode === 'price' && line.card?.price_usd && (
+        <span className="card-choice-value">${line.card.price_usd}</span>
+      )}
       <button
         className="card-choice-remove"
         onClick={onRemove}

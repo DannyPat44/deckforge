@@ -1,9 +1,8 @@
 import type { Deck, DeckLine, Swap } from '../types'
+import { CATEGORY_ORDER, categorize, sortLines, type GroupMode, type SortMode } from './cardStats.ts'
+import { isCut, UNTAGGED, visibleTags } from './tags.ts'
 
-export const SWAP_OUT = 'swap-out'
 export const LANDS = 'Lands'
-export const NO_JOB = 'No job tag'
-const NOT_JOBS = [SWAP_OUT, 'swap-in']
 
 export interface SwapPair {
   swap: Swap
@@ -11,32 +10,27 @@ export interface SwapPair {
   replacement: DeckLine
 }
 
-export interface JobGroup {
-  job: string
+export interface SwapGroup {
+  name: string
   cuts: DeckLine[]
   considering: DeckLine[]
-  // Copies in the deck with this job, today and once every pair is swapped.
+  // Copies in the deck in this group, today and once every pair is swapped.
   now: number
   after: number
-}
-
-/** A card's tags apart from its swap status, which the ✂ button shows instead. */
-export function visibleTags(line: DeckLine): string[] {
-  return (line.tags ?? []).filter((t) => !NOT_JOBS.includes(t))
 }
 
 export function jobsOf(line: DeckLine): string[] {
   const jobs = visibleTags(line)
   if (line.card?.type_line?.split(' // ')[0].includes('Land')) jobs.push(LANDS)
-  return jobs.length > 0 ? jobs : [NO_JOB]
+  return jobs.length > 0 ? jobs : [UNTAGGED]
 }
 
-export function isCut(line: DeckLine): boolean {
-  return line.tags?.includes(SWAP_OUT) ?? false
-}
-
-/** The cards to cut and the ones being considered, under each job they do. */
-export function planSwaps(deck: Pick<Deck, 'main' | 'side' | 'swaps'>) {
+/** The cards to cut and the ones being considered, by card type or under each job they do. */
+export function planSwaps(
+  deck: Pick<Deck, 'main' | 'side' | 'swaps' | 'commander'>,
+  groupMode: GroupMode,
+  sortMode: SortMode,
+) {
   const cuts = deck.main.filter(isCut)
   const pairs: SwapPair[] = []
   for (const swap of deck.swaps) {
@@ -46,24 +40,26 @@ export function planSwaps(deck: Pick<Deck, 'main' | 'side' | 'swaps'>) {
     if (out && replacement) pairs.push({ swap, out, replacement })
   }
 
-  const has = (job: string) => (line: DeckLine) => jobsOf(line).includes(job)
-  const byName = (a: DeckLine, b: DeckLine) => a.name.localeCompare(b.name)
-  const jobs = new Set([...cuts, ...deck.side].flatMap(jobsOf))
-  const groups: JobGroup[] = [...jobs].map((job) => {
-    const now = deck.main.filter(has(job)).reduce((sum, l) => sum + l.qty, 0)
-    const gained = pairs.filter((p) => has(job)(p.replacement)).length
-    const lost = pairs.filter((p) => has(job)(p.out)).length
+  const groupsOf = (line: DeckLine): string[] =>
+    groupMode === 'type' ? [categorize(line.card)] : jobsOf(line)
+  const inGroup = (name: string) => (line: DeckLine) => groupsOf(line).includes(name)
+  const names = new Set([...cuts, ...deck.side].flatMap(groupsOf))
+  const groups: SwapGroup[] = [...names].map((name) => {
+    const now = deck.main
+      .filter((l) => l.name !== deck.commander && inGroup(name)(l))
+      .reduce((sum, l) => sum + l.qty, 0)
+    const gained = pairs.filter((p) => inGroup(name)(p.replacement)).length
+    const lost = pairs.filter((p) => inGroup(name)(p.out)).length
     return {
-      job,
-      cuts: cuts.filter(has(job)).sort(byName),
-      considering: deck.side.filter(has(job)).sort(byName),
+      name,
+      cuts: sortLines(cuts.filter(inGroup(name)), sortMode),
+      considering: sortLines(deck.side.filter(inGroup(name)), sortMode),
       now,
       after: now + gained - lost,
     }
   })
-  const rank = (g: JobGroup) =>
-    g.job === NO_JOB ? 3 : g.job === LANDS ? 2 : g.cuts.length > 0 ? 0 : 1
-  groups.sort((a, b) => rank(a) - rank(b) || a.job.localeCompare(b.job))
+  const order: string[] = groupMode === 'type' ? [...CATEGORY_ORDER, 'Other'] : [LANDS, UNTAGGED]
+  groups.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name) || a.name.localeCompare(b.name))
 
   return { cuts, pairs, groups, rejected: deck.swaps.filter((s) => s.status === 'rejected') }
 }

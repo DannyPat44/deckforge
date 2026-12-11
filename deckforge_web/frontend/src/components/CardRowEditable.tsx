@@ -3,7 +3,7 @@ import type { Availability, DeckLine, Card } from '../types'
 import AvailabilityIcon from './AvailabilityIcon'
 import CopyNameButton from './CopyNameButton'
 import CardDetailPanel from './CardDetailPanel'
-import { isCut, SWAP_OUT, visibleTags } from '../lib/swaps'
+import { isCut, SWAP_OUT, visibleTags } from '../lib/tags'
 import ManaCost from './ManaCost'
 
 interface Props {
