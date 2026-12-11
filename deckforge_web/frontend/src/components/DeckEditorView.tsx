@@ -17,12 +17,12 @@ import {
 import DeckColumn from './DeckColumn'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
-import CardPreview from './CardPreview'
 import DeckAnalysis from './DeckAnalysis'
 import DeckContextPanel from './DeckContextPanel'
 import { AvailabilityLegend } from './AvailabilityIcon'
 import DeckHeader from './DeckHeader'
-import SwapsPanel from './SwapsPanel'
+import ConsideringPanel from './ConsideringPanel'
+import HoverPreview from './HoverPreview'
 
 export default function DeckEditorView() {
   const { name = '' } = useParams()
@@ -200,13 +200,6 @@ export default function DeckEditorView() {
 
       <ClaudeCommandBar deckContext={deck.name} draft={chatDraft} onDone={reload} />
 
-      <SwapsPanel
-        deck={deck}
-        availability={availability}
-        onAction={handleSwap}
-        onDiscuss={(text) => setChatDraft({ text })}
-      />
-
       {showImport && (
         <ImportModal
           title={`Refresh ${deck.name}'s cards`}
@@ -260,22 +253,19 @@ export default function DeckEditorView() {
           onSetCommander={handleSetCommander}
           onHoverCard={setPreviewCard}
         />
-        <DeckColumn
-          title="Sideboard"
-          board="side"
-          lines={deck.side}
-          availability={availability?.side}
-          sortMode={sortMode}
-          groupMode={groupMode}
-          onAdd={handleAdd}
-          onQtyChange={handleQtyChange}
-          onRemove={handleRemove}
-          onMove={handleMove}
-          onTagsChange={handleTagsChange}
+        <ConsideringPanel
+          deck={deck}
+          availability={availability}
+          onAction={handleSwap}
+          onDiscuss={(text) => setChatDraft({ text })}
+          onAdd={(card) => handleAdd('side', card)}
+          onMoveToDeck={(cardName) => handleMove('side', cardName)}
+          onRemove={(cardName) => handleRemove('side', cardName)}
+          onTagsChange={(cardName, tags) => handleTagsChange('side', cardName, tags)}
           onHoverCard={setPreviewCard}
         />
-        <CardPreview card={previewCard ?? commanderCard} />
       </div>
+      <HoverPreview card={previewCard} />
     </div>
   )
 }

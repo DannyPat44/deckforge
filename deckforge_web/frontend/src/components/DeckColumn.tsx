@@ -39,7 +39,7 @@ export default function DeckColumn({
   const total = lines.reduce((sum, l) => sum + l.qty, 0)
   const groups =
     groupMode === 'tag' ? groupByTag(lines, sortMode) : groupByCategory(lines, sortMode, commander)
-  const moveLabel = board === 'main' ? 'Move to Sideboard' : 'Move to Mainboard'
+  const moveLabel = board === 'main' ? 'Move to Considering' : 'Move to Mainboard'
 
   return (
     <div className={`deck-column deck-column-${board}`}>

@@ -2,15 +2,15 @@
 Proposed card swaps for a deck, saved in its "swaps" list as
 {"out", "in", "reason", "status"}.
 
-The swap-out (mainboard) and swap-in (sideboard) tags say which cards are in
-play; this list says which replaces which, and why. "in" is None on a rejected
+The swap-out tag marks a mainboard card to cut, and the sideboard holds the
+cards being considered; this list says which replaces which, and why. "in" is None on a rejected
 cut, meaning "don't suggest cutting this card again".
 """
 
 from deckforge_shared.availability import BASIC_LAND_NAMES
 from deckforge_shared.storage import _card_key
 
-SWAP_OUT, SWAP_IN = "swap-out", "swap-in"
+SWAP_OUT = "swap-out"
 PROPOSED, KEPT, REJECTED = "proposed", "kept", "rejected"
 
 
@@ -44,10 +44,8 @@ def _is_current(deck: dict, swap: dict) -> bool:
     if swap["status"] == REJECTED:
         return True
     out = _find(deck["main"], swap["out"])
-    new = _find(deck["side"], swap["in"])
     out_ready = out is not None and SWAP_OUT in (out.get("tags") or [])
-    in_ready = _is_basic(swap["in"]) or (new is not None and SWAP_IN in (new.get("tags") or []))
-    return out_ready and in_ready
+    return out_ready and (_is_basic(swap["in"]) or _find(deck["side"], swap["in"]) is not None)
 
 
 def current_swaps(deck: dict) -> list[dict]:
@@ -63,8 +61,8 @@ def _live(deck: dict, out: str, in_card: str | None) -> dict:
 
 def propose(deck: dict, out: str, in_card: str, reason: str = "", reconsider: bool = False) -> None:
     """
-    Suggests replacing a mainboard card, tagging both cards and putting the new
-    one on the sideboard. Takes the place of any other suggestion for that card.
+    Suggests replacing a mainboard card, tagging it and putting the new one on
+    the sideboard. Takes the place of any other suggestion for that card.
     """
     old_line = _find(deck["main"], out)
     if old_line is None:
@@ -94,7 +92,6 @@ def propose(deck: dict, out: str, in_card: str, reason: str = "", reconsider: bo
         if new_line is None:
             new_line = {"name": in_card, "qty": 1}
             deck["side"].append(new_line)
-        _tag(new_line, SWAP_IN)
         in_card = new_line["name"]
     deck["swaps"] = [
         s
@@ -123,7 +120,6 @@ def reject(deck: dict, out: str, in_card: str | None, reason: str = "") -> None:
         dropped = [s for s in swaps if s["status"] != REJECTED and _card_key(s["out"]) == _card_key(out)]
     else:
         dropped = [_live(deck, out, in_card)]
-        _untag(_find(deck["side"], in_card), SWAP_IN)
     deck["swaps"] = [s for s in swaps if s not in dropped and not _same(s, out, in_card)] + [note]
 
 
@@ -138,9 +134,10 @@ def make(deck: dict, out: str, in_card: str) -> None:
     """Carries out a swap: one copy of each card trades places between the boards."""
     swap = _live(deck, out, in_card)
     swaps = [s for s in current_swaps(deck) if s is not swap]
-    _move_one(deck["main"], deck["side"], swap["out"], SWAP_OUT)
+    _untag(_find(deck["main"], swap["out"]), SWAP_OUT)
+    _move_one(deck["main"], deck["side"], swap["out"])
     if _find(deck["side"], swap["in"]):
-        _move_one(deck["side"], deck["main"], swap["in"], SWAP_IN)
+        _move_one(deck["side"], deck["main"], swap["in"])
     else:
         _add_one(deck["main"], {"name": swap["in"]})
     deck["swaps"] = swaps
@@ -166,10 +163,9 @@ def apply_action(
         raise SwapError(f"Unknown swap action '{action}'.")
 
 
-def _move_one(source: list, target: list, name: str, tag: str) -> None:
+def _move_one(source: list, target: list, name: str) -> None:
     line = _find(source, name)
     assert line is not None
-    _untag(line, tag)
     line["qty"] -= 1
     if line["qty"] <= 0:
         source.remove(line)

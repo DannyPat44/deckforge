@@ -31,12 +31,12 @@ def names(deck, board="main"):
     return {c["name"]: c["qty"] for c in deck[board]}
 
 
-def test_propose_tags_both_cards_and_leaves_the_mainboard_alone(deck):
+def test_propose_tags_the_cut_and_leaves_the_mainboard_alone(deck):
     before = names(deck)
     swaps.propose(deck, "Old", "Fresh", " cheaper ")
     assert names(deck) == before
     assert line(deck, "main", "Old")["tags"] == ["ramp", "swap-out"]
-    assert line(deck, "side", "Fresh") == {"name": "Fresh", "qty": 1, "tags": ["swap-in"]}
+    assert line(deck, "side", "Fresh") == {"name": "Fresh", "qty": 1}
     assert swaps.current_swaps(deck) == [
         {"out": "Old", "in": "Fresh", "reason": "cheaper", "status": "proposed"}
     ]
@@ -79,7 +79,7 @@ def test_one_card_cannot_replace_two(deck):
 def test_rejecting_is_remembered(deck):
     swaps.propose(deck, "Old", "New")
     swaps.reject(deck, "Old", "New", "too slow")
-    assert line(deck, "side", "New")["tags"] == ["draw"]
+    assert line(deck, "side", "New"), "still being considered"
     assert "swap-out" in line(deck, "main", "Old")["tags"], "the cut still needs a replacement"
     with pytest.raises(SwapError, match="too slow"):
         swaps.propose(deck, "Old", "New")
@@ -121,6 +121,12 @@ def test_make_twice_fails(deck):
 def test_removing_a_tag_by_hand_ends_the_swap(deck):
     swaps.propose(deck, "Old", "New")
     line(deck, "main", "Old")["tags"] = []
+    assert swaps.current_swaps(deck) == []
+
+
+def test_dropping_the_replacement_ends_the_swap(deck):
+    swaps.propose(deck, "Old", "New")
+    deck["side"] = []
     assert swaps.current_swaps(deck) == []
 
 

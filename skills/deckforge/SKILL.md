@@ -214,13 +214,14 @@ Never use a `wincon` or `combo` tag. Tags say what job a card does or its swap
 status; the deck context says how the deck wins (WINCONS) and which cards
 combine (COMBOS). Tag those cards with their job instead.
 
-Mark a mainboard card to cut with `swap-out` and a sideboard card to add with
-`swap-in`. Never tag where a card would come from (owned, a friend, to buy):
+Mark a mainboard card to cut with `swap-out`. The sideboard holds the cards
+being considered (Commander has no real sideboard), so those need no swap tag.
+Never tag where a card would come from (owned, a friend, to buy):
 the deck editor shows that from the collections, so a tag would go stale.
 
 To suggest replacing one card with another, use `deck_swap` (action `propose`,
-with a one-sentence reason): it tags both cards and shows the pair in the
-editor's Swaps panel, without touching the mainboard. Read `swaps` from
+with a one-sentence reason): it tags the cut and shows the pair in the
+editor's Considering panel, without touching the mainboard. Read `swaps` from
 `deck_get` first; never suggest again what's marked `rejected`, and use the
 reasons given. Record the person's answer with `keep` or `reject`. Use `make`,
 which changes the mainboard, only when they explicitly ask for that swap.
@@ -268,7 +269,7 @@ the commander's cost and any discounts change. Read `mana_curve` from
 `deck_context` first; it is recomputed from the current cards, so a count typed
 into the context would go stale.
 IMPROVEMENTS says what the deck needs more or less of. The cards to cut or add
-are tags (`swap-out` and `swap-in`), not a list here.
+are shown by the `swap-out` tag and the sideboard, not listed here.
 
 Before saving, look up every card the context names, even ones you know
 (`scryfall_search` takes several at once: `!"Card One" or !"Card Two"`), and

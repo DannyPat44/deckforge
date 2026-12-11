@@ -1200,12 +1200,12 @@ def deck_swap(
 ) -> dict:
     """
     Suggests or decides a card swap, without changing the mainboard (except
-    "make"). The web GUI shows these in its Swaps panel.
+    "make"). The web GUI shows these in its Considering panel.
 
     action is one of:
       "propose": suggest replacing mainboard card `out` with `in_card`, with a
-                 short reason. Tags both cards and adds in_card to the
-                 sideboard. Replaces any earlier suggestion for `out`.
+                 short reason. Tags `out` with swap-out and adds in_card
+                 to the sideboard. Replaces any earlier suggestion for `out`.
       "keep":    the person agreed to it.
       "reject":  the person turned it down; saved with the reason so it isn't
                  suggested again. Leave out in_card when they want to keep

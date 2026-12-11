@@ -1,0 +1,218 @@
+import { useState } from 'react'
+import type { Availability, BoardName, Card, Deck, DeckAvailability, DeckLine, Swap, SwapAction } from '../types'
+import { planSwaps, NO_JOB, type JobGroup } from '../lib/swaps'
+import AvailabilityIcon from './AvailabilityIcon'
+import CardSearchBar from './CardSearchBar'
+import ConsideringDetail from './ConsideringDetail'
+
+export interface Selection {
+  board: BoardName
+  name: string
+}
+
+interface Props {
+  deck: Deck
+  availability: DeckAvailability | null
+  onAction: (action: SwapAction) => Promise<boolean>
+  onDiscuss: (draft: string) => void
+  onAdd: (card: Card) => void
+  onMoveToDeck: (name: string) => void
+  onRemove: (name: string) => void
+  onTagsChange: (name: string, tags: string[]) => void
+  onHoverCard: (card: Card | null) => void
+}
+
+export default function ConsideringPanel({
+  deck,
+  availability,
+  onAction,
+  onDiscuss,
+  onAdd,
+  onMoveToDeck,
+  onRemove,
+  onTagsChange,
+  onHoverCard,
+}: Props) {
+  const [selected, setSelected] = useState<Selection | null>(null)
+  // The cut whose current replacement is being changed.
+  const [repairing, setRepairing] = useState<string | null>(null)
+  const { cuts, pairs, groups, rejected } = planSwaps(deck)
+
+  const pairOf = ({ board, name }: Selection) =>
+    pairs.find((p) => (board === 'main' ? p.out.name : p.replacement.name) === name)
+  const pair = selected && pairOf(selected)
+  const picking =
+    selected?.board === 'main' && (!pair || repairing === selected.name) ? selected.name : null
+
+  const select = (next: Selection | null) => {
+    setSelected(next)
+    setRepairing(null)
+  }
+
+  const propose = async (out: string, into: string) => {
+    if (await onAction({ action: 'propose', out, in: into })) select({ board: 'main', name: out })
+  }
+
+  const handleClick = (clicked: Selection) => {
+    onHoverCard(null)
+    if (selected?.board === clicked.board && selected.name === clicked.name) return select(null)
+    const free = !pairOf(clicked)
+    if (clicked.board === 'side' && picking && free) return propose(picking, clicked.name)
+    if (clicked.board === 'main' && selected?.board === 'side' && !pair && free) {
+      return propose(clicked.name, selected.name)
+    }
+    select(clicked)
+  }
+
+  const rowClass = (row: Selection) => {
+    if (selected?.board === row.board && selected.name === row.name) return 'selected'
+    const partner = row.board === 'main' ? pair?.out.name : pair?.replacement.name
+    return partner === row.name ? 'partner' : ''
+  }
+
+  const total = deck.side.reduce((sum, l) => sum + l.qty, 0)
+  const list = (board: BoardName, lines: DeckLine[]) =>
+    lines.map((line) => {
+      const row = { board, name: line.name }
+      return (
+        <CardChoice
+          key={line.name}
+          line={line}
+          className={rowClass(row)}
+          paired={!!pairOf(row)}
+          source={board === 'side' ? availability?.side[line.name] : undefined}
+          onClick={() => handleClick(row)}
+          onHover={onHoverCard}
+        />
+      )
+    })
+
+  return (
+    <section className={`considering ${picking ? 'picking' : ''}`}>
+      <header className="considering-header">
+        <h3>
+          Considering <span className="deck-column-count">({total})</span>
+        </h3>
+        <span className="considering-summary">
+          {cuts.length} {cuts.length === 1 ? 'cut' : 'cuts'} · {pairs.length} paired
+        </span>
+        <CardSearchBar onAdd={onAdd} placeholder="Add a card to consider…" />
+      </header>
+
+      <div className="considering-list">
+        {groups.length === 0 && (
+          <p className="empty-hint">Search for cards to consider, or use ✂ on a card in your deck to cut it.</p>
+        )}
+        {groups.map((group) => (
+          <section className="job-group" key={group.job}>
+            <div className="job-header">
+              <h4>{group.job}</h4>
+              <JobCount group={group} />
+            </div>
+            <div className="job-column">
+              <span className="job-column-title">Cutting</span>
+              {list('main', group.cuts)}
+            </div>
+            <div className="job-column">
+              <span className="job-column-title">Considering</span>
+              {list('side', group.considering)}
+            </div>
+          </section>
+        ))}
+        {rejected.length > 0 && <RejectedList swaps={rejected} onAction={onAction} />}
+      </div>
+
+      {selected && (
+        <ConsideringDetail
+          key={`${selected.board}|${selected.name}|${pair?.swap.in}`}
+          deck={deck}
+          selected={selected}
+          pair={pair ?? null}
+          picking={picking !== null}
+          availability={availability}
+          onAction={onAction}
+          onDiscuss={onDiscuss}
+          onPropose={propose}
+          onChangePair={(out) => {
+            setSelected({ board: 'main', name: out })
+            setRepairing(out)
+          }}
+          onMoveToDeck={onMoveToDeck}
+          onRemove={onRemove}
+          onTagsChange={onTagsChange}
+          onClose={() => select(null)}
+        />
+      )}
+    </section>
+  )
+}
+
+function JobCount({ group }: { group: JobGroup }) {
+  if (group.job === NO_JOB) return null
+  return (
+    <span className="job-count">
+      {group.now} in deck
+      {group.after !== group.now && (
+        <>
+          {' '}
+          → <strong>{group.after}</strong> after swaps
+        </>
+      )}
+    </span>
+  )
+}
+
+interface ChoiceProps {
+  line: DeckLine
+  className: string
+  paired: boolean
+  source?: Availability
+  onClick: () => void
+  onHover: (card: Card | null) => void
+}
+
+function CardChoice({ line, className, paired, source, onClick, onHover }: ChoiceProps) {
+  return (
+    <button
+      className={`card-choice ${className}`}
+      aria-pressed={className === 'selected'}
+      onClick={onClick}
+      onMouseEnter={() => onHover(line.card)}
+      onMouseLeave={() => onHover(null)}
+    >
+      {source && <AvailabilityIcon availability={source} />}
+      <span className="card-choice-name">
+        {line.qty > 1 && `${line.qty}× `}
+        {line.name.split(' // ')[0]}
+      </span>
+      {paired && (
+        <span className="card-choice-paired">paired</span>
+      )}
+    </button>
+  )
+}
+
+function RejectedList({ swaps, onAction }: { swaps: Swap[]; onAction: Props['onAction'] }) {
+  return (
+    <details className="swap-rejected">
+      <summary>Rejected ({swaps.length})</summary>
+      <ul>
+        {swaps.map((s) => (
+          <li key={`${s.out}|${s.in}`}>
+            <span>
+              {s.in ? `${s.out} → ${s.in}` : `Keeping ${s.out}`}
+              {s.reason && `: ${s.reason}`}
+            </span>
+            <button
+              className="link-button"
+              onClick={() => onAction({ action: 'forget', out: s.out, in: s.in })}
+              aria-label="Undo: let this be suggested again"
+            >
+              Undo
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
