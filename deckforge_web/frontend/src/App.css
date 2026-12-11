@@ -252,8 +252,18 @@
 }
 
 /* Considering */
-.considering {
+.considering-slot {
   grid-area: side;
+  display: none;
+  min-width: 0;
+}
+
+.considering-open .considering-slot {
+  display: flex;
+}
+
+.considering {
+  width: 100%;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -547,9 +557,10 @@
   }
 }
 
-.app:has(.considering-open),
-.considering-open .deck-hero-content {
-  max-width: 1710px;
+@keyframes tab-in {
+  from {
+    translate: -100% 0;
+  }
 }
 
 /* Deck editor */
@@ -733,9 +744,49 @@
 }
 
 @media (min-width: 1301px) {
-  .considering-open .deck-columns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .deck-columns {
+    grid-template-columns: minmax(0, 0fr) minmax(0, 1fr);
     grid-template-areas: 'controls controls' 'side main';
+    column-gap: 0;
+  }
+
+  .considering-open .deck-columns {
+    --wide: min(100vw - 48px, 1662px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+    margin-inline: calc(50% - var(--wide) / 2);
+  }
+
+  /* At its full width throughout, so the panel slides out instead of unfolding. */
+  .considering-slot {
+    justify-content: flex-end;
+    overflow-x: clip;
+    opacity: 0;
+  }
+
+  .considering-open .considering-slot {
+    opacity: 1;
+  }
+
+  .considering {
+    min-width: calc((min(100vw - 48px, 1662px) - 24px) / 2);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .considering-moved .deck-columns,
+    .considering-moved .considering-slot {
+      --slide: 0.5s cubic-bezier(0.5, 0, 0.1, 1);
+      transition:
+        margin var(--slide),
+        grid-template-columns var(--slide),
+        column-gap var(--slide),
+        opacity var(--slide),
+        display 0.5s allow-discrete;
+    }
+
+    .considering-moved .considering-tab {
+      animation: tab-in 0.3s 0.25s backwards;
+    }
   }
 }
 

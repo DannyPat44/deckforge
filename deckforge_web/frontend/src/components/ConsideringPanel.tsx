@@ -17,7 +17,8 @@ interface Props {
   deck: Deck
   groupMode: GroupMode
   sortMode: SortMode
-  scrollIntoView: boolean
+  open: boolean
+  scrollOnOpen: boolean
   onHide: () => void
   availability: DeckAvailability | null
   onAction: (action: SwapAction) => Promise<boolean>
@@ -34,7 +35,8 @@ export default function ConsideringPanel({
   deck,
   groupMode,
   sortMode,
-  scrollIntoView,
+  open,
+  scrollOnOpen,
   onHide,
   availability,
   onAction,
@@ -52,8 +54,8 @@ export default function ConsideringPanel({
   const header = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    if (scrollIntoView) header.current?.scrollIntoView({ block: 'nearest' })
-  }, [scrollIntoView])
+    if (open && scrollOnOpen) header.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [open, scrollOnOpen])
 
   const { cuts, pairs, groups, rejected } = planSwaps(deck, groupMode, sortMode)
 
@@ -116,65 +118,67 @@ export default function ConsideringPanel({
     })
 
   return (
-    <section className={`considering ${picking ? 'picking' : ''}`}>
-      <header className="considering-header" ref={header}>
-        <h3>
-          Considering <span className="deck-column-count">({total})</span>
-        </h3>
-        <span className="considering-summary">
-          {cuts.length} {cuts.length === 1 ? 'cut' : 'cuts'}
-          {cuts.length > pairs.length && ` · ${cuts.length - pairs.length} without a replacement`}
-        </span>
-        <button className="link-button considering-hide" onClick={onHide} aria-expanded>
-          ‹ Hide
-        </button>
-        <CardSearchBar onAdd={onAdd} placeholder="Add a card to consider…" />
-      </header>
+    <div className="considering-slot" inert={!open}>
+      <section className={`considering ${picking ? 'picking' : ''}`}>
+        <header className="considering-header" ref={header}>
+          <h3>
+            Considering <span className="deck-column-count">({total})</span>
+          </h3>
+          <span className="considering-summary">
+            {cuts.length} {cuts.length === 1 ? 'cut' : 'cuts'}
+            {cuts.length > pairs.length && ` · ${cuts.length - pairs.length} without a replacement`}
+          </span>
+          <button className="link-button considering-hide" onClick={onHide} aria-expanded>
+            ‹ Hide
+          </button>
+          <CardSearchBar onAdd={onAdd} placeholder="Add a card to consider…" />
+        </header>
 
-      <div className="considering-list">
-        {groups.length === 0 && (
-          <p className="empty-hint">Search for cards to consider, or use ✂ on a card in your deck to cut it.</p>
+        <div className="considering-list">
+          {groups.length === 0 && (
+            <p className="empty-hint">Search for cards to consider, or use ✂ on a card in your deck to cut it.</p>
+          )}
+          {groups.map((group) => (
+            <section className="job-group" key={group.name}>
+              <div className="job-header">
+                <h4>{group.name}</h4>
+                <GroupCount group={group} />
+              </div>
+              <div className="job-column">
+                <span className="job-column-title">Cutting</span>
+                {list('main', group.cuts)}
+              </div>
+              <div className="job-column">
+                <span className="job-column-title">Considering</span>
+                {list('side', group.considering)}
+              </div>
+            </section>
+          ))}
+          {rejected.length > 0 && <RejectedList swaps={rejected} onAction={onAction} />}
+        </div>
+
+        {selected && (
+          <ConsideringDetail
+            key={`${selected.board}|${selected.name}|${pair?.swap.in}`}
+            deck={deck}
+            selected={selected}
+            pair={pair ?? null}
+            picking={picking !== null}
+            availability={availability}
+            onAction={onAction}
+            onDiscuss={onDiscuss}
+            onPropose={propose}
+            onChangePair={(out) => {
+              setSelected({ board: 'main', name: out })
+              setRepairing(out)
+            }}
+            onMoveToDeck={onMoveToDeck}
+            onTagsChange={onTagsChange}
+            onClose={() => select(null)}
+          />
         )}
-        {groups.map((group) => (
-          <section className="job-group" key={group.name}>
-            <div className="job-header">
-              <h4>{group.name}</h4>
-              <GroupCount group={group} />
-            </div>
-            <div className="job-column">
-              <span className="job-column-title">Cutting</span>
-              {list('main', group.cuts)}
-            </div>
-            <div className="job-column">
-              <span className="job-column-title">Considering</span>
-              {list('side', group.considering)}
-            </div>
-          </section>
-        ))}
-        {rejected.length > 0 && <RejectedList swaps={rejected} onAction={onAction} />}
-      </div>
-
-      {selected && (
-        <ConsideringDetail
-          key={`${selected.board}|${selected.name}|${pair?.swap.in}`}
-          deck={deck}
-          selected={selected}
-          pair={pair ?? null}
-          picking={picking !== null}
-          availability={availability}
-          onAction={onAction}
-          onDiscuss={onDiscuss}
-          onPropose={propose}
-          onChangePair={(out) => {
-            setSelected({ board: 'main', name: out })
-            setRepairing(out)
-          }}
-          onMoveToDeck={onMoveToDeck}
-          onTagsChange={onTagsChange}
-          onClose={() => select(null)}
-        />
-      )}
-    </section>
+      </section>
+    </div>
   )
 }
 
