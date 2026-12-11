@@ -153,3 +153,13 @@ def test_mcp_tool_saves_the_swap(store, server, helpers, deck):
     assert result["swaps"] == helpers.read_deck("D")["swaps"]
     with pytest.raises(SwapError):
         server.deck_swap("D", "dance", "Old", "New")
+
+
+def test_forget_unpairs_a_swap_without_rejecting_it(deck):
+    swaps.propose(deck, "Old", "New")
+    swaps.propose(deck, "Older", "Fresh")
+    swaps.forget(deck, "Old", "New")
+    assert [s["out"] for s in deck["swaps"]] == ["Older"]
+    assert "swap-out" in line(deck, "main", "Old")["tags"]
+    assert line(deck, "side", "New")
+    swaps.propose(deck, "Old", "New")

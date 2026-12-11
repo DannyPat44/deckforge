@@ -105,6 +105,13 @@ export default function ConsideringPanel({
           className={rowClass(row)}
           partner={partner}
           replacement={match?.replacement.card}
+          onUnpair={
+            match &&
+            (() => {
+              select(null)
+              onAction({ action: 'forget', out: match.out.name, in: match.swap.in })
+            })
+          }
           sortMode={sortMode}
           source={board === 'side' ? availability?.side[line.name] : undefined}
           onClick={() => handleClick(row)}
@@ -209,6 +216,7 @@ interface ChoiceProps {
   source?: Availability
   removeLabel: string
   onClick: () => void
+  onUnpair?: () => void
   onRemove: () => void
   onHover: Props['onHoverCard']
 }
@@ -222,6 +230,7 @@ function CardChoice({
   source,
   removeLabel,
   onClick,
+  onUnpair,
   onRemove,
   onHover,
 }: ChoiceProps) {
@@ -242,6 +251,18 @@ function CardChoice({
       </button>
       <CopyNameButton name={line.name} />
       {partner && <span className="card-choice-partner">{partner}</span>}
+      {onUnpair && (
+        <button
+          className="card-choice-unpair"
+          onClick={onUnpair}
+          data-tip="Unpair"
+          aria-label={`Unpair: ${line.name} ${partner}`}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M7 4.5 8.5 3a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5 7.5 13a2.8 2.8 0 0 1-4-4L5 7.5M2.5 2.5l11 11" />
+          </svg>
+        </button>
+      )}
       {sortMode === 'cmc' && <ManaCost cost={line.card?.mana_cost} className="card-choice-value" />}
       {sortMode === 'price' && line.card?.price_usd && (
         <span className="card-choice-value">${line.card.price_usd}</span>

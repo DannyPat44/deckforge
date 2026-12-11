@@ -417,8 +417,18 @@
   opacity: 0.4;
 }
 
-.card-choice:hover .card-choice-remove,
-.card-choice-remove:focus-visible {
+.card-choice-unpair {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  opacity: 0.45;
+}
+
+.card-choice:hover :is(.card-choice-remove, .card-choice-unpair),
+:is(.card-choice-remove, .card-choice-unpair):focus-visible {
   opacity: 1;
 }
 
@@ -1460,7 +1470,8 @@
   opacity: 0;
 }
 
-.row-copy svg {
+.row-copy svg,
+.card-choice-unpair svg {
   width: 14px;
   height: 14px;
   fill: none;

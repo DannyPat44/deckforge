@@ -124,10 +124,8 @@ def reject(deck: dict, out: str, in_card: str | None, reason: str = "") -> None:
 
 
 def forget(deck: dict, out: str, in_card: str | None) -> None:
-    """Drops a rejection, so the swap can be suggested again."""
-    deck["swaps"] = [
-        s for s in current_swaps(deck) if not (s["status"] == REJECTED and _same(s, out, in_card))
-    ]
+    """Drops a suggestion or a rejection, leaving both cards where they are."""
+    deck["swaps"] = [s for s in current_swaps(deck) if not _same(s, out, in_card)]
 
 
 def make(deck: dict, out: str, in_card: str) -> None:

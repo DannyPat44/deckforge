@@ -1210,7 +1210,8 @@ def deck_swap(
       "reject":  the person turned it down; saved with the reason so it isn't
                  suggested again. Leave out in_card when they want to keep
                  `out` in the deck.
-      "forget":  drop a rejection.
+      "forget":  unpair the two cards without rejecting the swap, or drop a
+                 rejection.
       "make":    carry it out. This changes the mainboard, so only use it when
                  the person explicitly asks for that swap to be made.
 
