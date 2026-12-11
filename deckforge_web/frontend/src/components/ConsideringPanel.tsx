@@ -118,7 +118,7 @@ export default function ConsideringPanel({
           {cuts.length > pairs.length && ` · ${cuts.length - pairs.length} without a replacement`}
         </span>
         <button className="link-button considering-hide" onClick={onHide} aria-expanded>
-          Hide ›
+          ‹ Hide
         </button>
         <CardSearchBar onAdd={onAdd} placeholder="Add a card to consider…" />
       </header>

@@ -286,7 +286,7 @@ export default function DeckEditorView() {
             setPanel('open')
           }}
         >
-          ‹ Considering ({deck.side.reduce((sum, l) => sum + l.qty, 0)})
+          Considering ({deck.side.reduce((sum, l) => sum + l.qty, 0)})
           {cutCount > 0 && ` · ${cutCount} ${cutCount === 1 ? 'cut' : 'cuts'}`}
         </button>
       )}

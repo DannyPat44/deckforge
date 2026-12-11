@@ -290,13 +290,13 @@
 .considering-tab {
   position: fixed;
   top: 50%;
-  right: 0;
+  left: 0;
   z-index: 20;
   padding: 16px 9px;
   transform: translateY(-50%) rotate(180deg);
   border: 1px solid var(--border);
-  border-left: none;
-  border-radius: 0 10px 10px 0;
+  border-right: none;
+  border-radius: 10px 0 0 10px;
   background: var(--accent);
   color: var(--surface);
   font-size: 14px;
@@ -729,8 +729,8 @@
 
 @media (min-width: 1301px) {
   .considering-open .deck-columns {
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
-    grid-template-areas: 'controls side' 'main side';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'side controls' 'side main';
     grid-template-rows: auto 1fr;
   }
 }
