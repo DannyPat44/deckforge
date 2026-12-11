@@ -5,7 +5,7 @@ import CardImage from './CardImage'
 const GAP = 24
 const MARGIN = 8
 
-/** Pictures of the hovered card's sides, next to the pointer and kept inside the window. */
+/** The hovered card's price and pictures of its sides, next to the pointer and kept inside the window. */
 export default function HoverPreview({ card }: { card: Card | null }) {
   const preview = useRef<HTMLDivElement>(null)
   const pointer = useRef({ x: 0, y: 0 })
@@ -32,8 +32,11 @@ export default function HoverPreview({ card }: { card: Card | null }) {
   if (!card?.image_url) return null
   return (
     <div ref={preview} key={card.image_url} className="hover-preview">
-      <CardImage card={card} src={card.image_url} />
-      {card.back_image_url && <CardImage card={card} src={card.back_image_url} />}
+      <div className="hover-preview-sides">
+        <CardImage card={card} src={card.image_url} />
+        {card.back_image_url && <CardImage card={card} src={card.back_image_url} />}
+      </div>
+      {card.price_usd && <span className="hover-preview-price">${card.price_usd}</span>}
     </div>
   )
 }

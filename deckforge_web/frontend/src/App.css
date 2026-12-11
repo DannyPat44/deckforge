@@ -544,10 +544,26 @@
   top: 0;
   left: 0;
   z-index: 50;
-  display: flex;
-  gap: 8px;
   pointer-events: none;
   animation: hover-preview-in 0.1s 0.15s backwards;
+}
+
+.hover-preview-sides {
+  display: flex;
+  gap: 8px;
+}
+
+.hover-preview-price {
+  display: block;
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #16131c;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 35%);
 }
 
 .hover-preview .card-image {
