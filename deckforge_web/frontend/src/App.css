@@ -1366,13 +1366,12 @@
 }
 
 .card-row-compact:hover .row-copy,
+.card-choice:hover .row-copy,
 .row-copy:focus-visible {
   opacity: 0.6;
 }
 
-.card-row-compact .row-copy:hover,
-.card-row-compact .row-copy.copied,
-.card-row-compact .row-copy.failed {
+:is(.card-row-compact, .card-choice) .row-copy:is(:hover, .copied, .failed) {
   opacity: 1;
 }
 

@@ -6,6 +6,7 @@ import { OTHER_TAGS, UNTAGGED } from '../lib/tags'
 import AvailabilityIcon from './AvailabilityIcon'
 import CardSearchBar from './CardSearchBar'
 import ConsideringDetail from './ConsideringDetail'
+import CopyNameButton from './CopyNameButton'
 import ManaCost from './ManaCost'
 
 export interface Selection {
@@ -234,6 +235,7 @@ function CardChoice({ line, className, partner, sortMode, source, removeLabel, o
       {sortMode === 'price' && line.card?.price_usd && (
         <span className="card-choice-value">${line.card.price_usd}</span>
       )}
+      <CopyNameButton name={line.name} />
       <button
         className="card-choice-remove"
         onClick={onRemove}
