@@ -30,6 +30,7 @@ from .db import IMAGES_DIR, SYMBOLS_DIR, get_conn
 
 SAFE_RE = re.compile(r"[^a-zA-Z0-9_\-]+")
 HTTP_TIMEOUT = 15
+TWO_SIDED_LAYOUTS = {"modal_dfc", "transform"}
 
 
 def _now() -> str:
@@ -75,6 +76,7 @@ def _row_to_card_out(row: sqlite3.Row) -> dict:
         if d.get("local_image_path")
         else None
     )
+    d["back_image_url"] = f"{d['image_url']}&face=back" if d["image_url"] and _back_url(d) else None
     owned = _owned().get(_card_key(d["name"]))
     if owned and owned.foil and owned.scryfall_id == d["scryfall_id"] and d["price_usd_foil"]:
         d["price_usd"] = d["price_usd_foil"]
@@ -97,6 +99,19 @@ def _download_image(name_key: str, scryfall_id: str | None, url: str | None) -> 
         return None
 
 
+def _back_url(card: dict) -> str | None:
+    """Scryfall keeps a card's two sides at the same path, apart from the side's name."""
+    front = card["scryfall_image_url"] or ""
+    if card["layout"] not in TWO_SIDED_LAYOUTS or "/front/" not in front:
+        return None
+    return front.replace("/front/", "/back/")
+
+
+def back_image(card: dict) -> str | None:
+    """The filename of a two-sided card's back, downloaded the first time it's asked for."""
+    return _download_image(f"{card['name_key']}_back", card["scryfall_id"], _back_url(card))
+
+
 def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
     name_key = _name_key(simplified["name"])
     now = _now()
@@ -112,8 +127,8 @@ def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
                 colors_json, color_identity_json, power, toughness, rarity,
                 set_code, set_name, collector_number, price_usd, price_usd_foil,
                 scryfall_image_url, local_image_path, scryfall_uri,
-                fetched_at, price_updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                fetched_at, price_updated_at, layout
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(name_key) DO UPDATE SET
                 scryfall_id=excluded.scryfall_id, name=excluded.name,
                 mana_cost=excluded.mana_cost, cmc=excluded.cmc, type_line=excluded.type_line,
@@ -124,7 +139,8 @@ def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
                 price_usd=excluded.price_usd, price_usd_foil=excluded.price_usd_foil,
                 scryfall_image_url=excluded.scryfall_image_url,
                 local_image_path=excluded.local_image_path, scryfall_uri=excluded.scryfall_uri,
-                fetched_at=excluded.fetched_at, price_updated_at=excluded.price_updated_at
+                fetched_at=excluded.fetched_at, price_updated_at=excluded.price_updated_at,
+                layout=excluded.layout
             """,
             (
                 name_key,
@@ -149,6 +165,7 @@ def _upsert_card(simplified: dict, *, refresh_price_only: bool = False) -> dict:
                 simplified.get("scryfall_uri"),
                 now,
                 now,
+                simplified.get("layout"),
             ),
         )
         row = conn.execute("SELECT * FROM cards WHERE name_key = ?", (name_key,)).fetchone()
@@ -182,7 +199,9 @@ def get_cards_bulk(names: list[str]) -> dict:
             # Kept even when stale, as the fallback if the owned printing can't be fetched.
             out[name_key] = _row_to_card_out(row)
         wanted = _identifier(name_by_key[name_key]).get("id")
-        if row is None or (wanted and row["scryfall_id"] != wanted):
+        # Rows cached before the layout was stored can't tell what their back side is.
+        unknown_back = row is not None and row["layout"] is None and " // " in row["name"]
+        if row is None or unknown_back or (wanted and row["scryfall_id"] != wanted):
             missing.append(name_key)
 
     for i in range(0, len(missing), 75):
@@ -260,8 +279,11 @@ def refresh_cards(names: list[str]) -> list[dict]:
     return out
 
 
-def search_cards(query: str, limit: int = 20) -> list[dict]:
-    """Cache-first prefix match, then live Scryfall search to fill remaining slots."""
+def search_cards(query: str, limit: int = 20, scryfall_filter: str = "") -> list[dict]:
+    """
+    Cache-first prefix match, then live Scryfall search to fill remaining slots.
+    scryfall_filter narrows only the live search.
+    """
     q = query.strip()
     if not q:
         return []
@@ -280,7 +302,7 @@ def search_cards(query: str, limit: int = 20) -> list[dict]:
         try:
             res = requests.get(
                 f"{SCRYFALL_BASE}/cards/search",
-                params={"q": q},
+                params={"q": f"({q}) {scryfall_filter}" if scryfall_filter else q},
                 headers=REQUEST_HEADERS,
                 timeout=HTTP_TIMEOUT,
             )

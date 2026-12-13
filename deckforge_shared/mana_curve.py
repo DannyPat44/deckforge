@@ -20,11 +20,19 @@ def _is_land(type_line: str) -> bool:
     return "Land" in type_line
 
 
-def _is_modal_land(card: dict) -> bool:
-    """A spell whose back can be played as a land, as opposed to transforming into one."""
+def _has_land_back(card: dict, layout: str) -> bool:
     front, _, back = (card.get("type_line") or "").partition(" // ")
-    transforms = "transform" in (card.get("oracle_text") or "").lower()
-    return not _is_land(front) and _is_land(back) and not transforms
+    return card.get("layout") == layout and not _is_land(front) and _is_land(back)
+
+
+def _is_modal_land(card: dict) -> bool:
+    """A spell whose back can be played as a land."""
+    return _has_land_back(card, "modal_dfc")
+
+
+def _becomes_land(card: dict) -> bool:
+    """A card that can turn into a land later, but never counts as a land drop."""
+    return _has_land_back(card, "transform")
 
 
 def _land_text(card: dict) -> str:
@@ -59,7 +67,7 @@ def _untapped_on(card: dict, turn: int) -> bool:
 def _mana_sources(card: dict) -> set[str]:
     """Colors a permanent makes mana in; "any" stands for all of them."""
     front, _, back = (card.get("type_line") or "").partition(" // ")
-    types = back if _is_modal_land(card) else front
+    types = back if _is_modal_land(card) or _becomes_land(card) else front
     if "Instant" in types or "Sorcery" in types:
         return set()
     colors = {color for basic, color in BASIC_TYPES.items() if basic in types}
@@ -142,6 +150,7 @@ def curve_stats(deck: dict, cards: dict[str, dict]) -> dict | None:
     not_counted: list[str] = []
     land_cards: list[dict] = []
     modal_cards: list[dict] = []
+    becomes_land: list[str] = []
     library = 0
     commander = deck.get("commander") or ""
     commanders = {commander} if isinstance(commander, str) else set(commander)
@@ -163,6 +172,8 @@ def curve_stats(deck: dict, cards: dict[str, dict]) -> dict | None:
             continue
         if _is_modal_land(card):
             modal_cards += [card | {"name": _primary_face(name)}] * qty
+        if _becomes_land(card):
+            becomes_land += [_primary_face(name)] * qty
         value = _mana_value(card)
         values += [value] * qty
         kind = "spells" if "Instant" in types or "Sorcery" in types else "permanents"
@@ -197,6 +208,7 @@ def curve_stats(deck: dict, cards: dict[str, dict]) -> dict | None:
     return {
         "lands": len(land_cards),
         "modal_lands": [c["name"] for c in modal_cards],
+        "becomes_land": becomes_land,
         "tapped_lands": {
             kind: [c["name"] for c in every_land if _tapped(c) == kind] for kind in ("always", "sometimes")
         },

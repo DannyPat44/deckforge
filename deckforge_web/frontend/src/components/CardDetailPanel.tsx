@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { Card } from '../types'
+import CardImage from './CardImage'
 import ManaCost from './ManaCost'
 
 interface Props {
@@ -7,6 +9,12 @@ interface Props {
 }
 
 export default function CardDetailPanel({ card, onClose }: Props) {
+  const [flipped, setFlipped] = useState(false)
+  const twoSided = card.back_image_url !== null
+  const image = flipped ? card.back_image_url : card.image_url
+  const side = (text: string | null) =>
+    (twoSided ? text?.split(' // ')[flipped ? 1 : 0] : text) ?? undefined
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
@@ -14,22 +22,34 @@ export default function CardDetailPanel({ card, onClose }: Props) {
           ×
         </button>
         <div className="modal-body">
-          {card.image_url ? (
-            <img className="modal-image" src={card.image_url} alt={card.name} />
-          ) : (
-            <div className="modal-image modal-image-placeholder">No image</div>
-          )}
+          <div className="modal-card">
+            {image ? (
+              <CardImage card={card} src={image} alt={side(card.name)} />
+            ) : (
+              <div className="modal-image modal-image-placeholder">No image</div>
+            )}
+            {twoSided && (
+              <button className="modal-flip" onClick={() => setFlipped(!flipped)}>
+                ↻ Flip card
+              </button>
+            )}
+          </div>
           <div className="modal-details">
-            <h2>{card.name}</h2>
+            <h2>{side(card.name)}</h2>
             <p className="modal-line">
-              <ManaCost cost={card.mana_cost} /> &middot; {card.type_line}
+              {!flipped && card.mana_cost && (
+                <>
+                  <ManaCost cost={card.mana_cost} /> &middot;{' '}
+                </>
+              )}
+              {side(card.type_line)}
             </p>
             {card.power && (
               <p className="modal-line">
                 {card.power}/{card.toughness}
               </p>
             )}
-            <p className="modal-oracle">{card.oracle_text}</p>
+            <p className="modal-oracle">{side(card.oracle_text)}</p>
             <p className="modal-line">
               {card.set_name} ({card.set?.toUpperCase()}) &middot; {card.rarity}
             </p>

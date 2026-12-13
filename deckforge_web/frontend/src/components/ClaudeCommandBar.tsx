@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cancelClaudeCommand, getClaudeCommandStatus, startClaudeCommand } from '../api/client'
 import CardGallery from './CardGallery'
+import ClaudeReply from './ClaudeReply'
 
 interface Props {
   deckContext?: string
@@ -156,7 +157,7 @@ export default function ClaudeCommandBar({
             <div className="claude-exchange" key={i}>
               <p className="claude-exchange-prompt">{ex.prompt}</p>
               <div className={`claude-command-result ${ex.isError ? 'error' : ''}`}>
-                <p>{ex.result}</p>
+                {ex.isError ? <p>{ex.result}</p> : <ClaudeReply text={ex.result} />}
                 {(ex.cost != null || ex.ms != null) && (
                   <p className="claude-command-meta">
                     {ex.ms != null && `${(ex.ms / 1000).toFixed(1)}s`}

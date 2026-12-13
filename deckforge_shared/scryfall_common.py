@@ -25,6 +25,7 @@ def _simplify_card(c: dict) -> dict:
         image = faces[0]["image_uris"].get("normal")
     return {
         "name": c.get("name"),
+        "layout": c.get("layout"),
         "mana_cost": c.get("mana_cost") or (faces[0].get("mana_cost") if faces else None),
         "cmc": c.get("cmc"),
         "type_line": c.get("type_line"),

@@ -1,7 +1,8 @@
 import type { Card, DeckLine } from '../types'
+import { OTHER_TAGS, tagGroups, UNTAGGED } from './tags.ts'
 
-// Priority order: first matching type in the type_line wins the group.
-const CATEGORY_ORDER = [
+// Priority order: the first of these in a card's main type wins the group.
+export const CATEGORY_ORDER = [
   'Planeswalker',
   'Battle',
   'Creature',
@@ -15,9 +16,10 @@ const CATEGORY_ORDER = [
 export type Category = 'Commander' | (typeof CATEGORY_ORDER)[number] | 'Other'
 
 export function categorize(card: Card | null | undefined): Category {
-  const typeLine = card?.type_line ?? ''
+  // The front or main half, not an Adventure, a prepared spell or the back.
+  const mainType = card?.type_line?.split(' // ')[0] ?? ''
   for (const cat of CATEGORY_ORDER) {
-    if (typeLine.includes(cat)) return cat
+    if (mainType.includes(cat)) return cat
   }
   return 'Other'
 }
@@ -74,25 +76,28 @@ export function groupByCategory(
 export const GROUP_MODES = ['type', 'tag'] as const
 export type GroupMode = (typeof GROUP_MODES)[number]
 
-const UNTAGGED = 'Untagged'
-
 /**
  * Groups by tag rather than card type. A card with multiple tags appears in
  * each of its tag groups (so e.g. a card tagged "removal, wincon" shows up
  * whether you're reviewing removal or wincons) — untagged cards land in a
  * single "Untagged" bucket.
  */
-export function groupByTag(lines: DeckLine[], sortMode: SortMode = 'name'): [string, DeckLine[]][] {
+export function groupByTag(
+  lines: DeckLine[],
+  sortMode: SortMode,
+  hiddenTags: readonly string[],
+): [string, DeckLine[]][] {
   const groups = new Map<string, DeckLine[]>()
   for (const line of lines) {
-    const tags = line.tags && line.tags.length > 0 ? line.tags : [UNTAGGED]
-    for (const tag of tags) {
+    for (const tag of tagGroups(line, hiddenTags)) {
       if (!groups.has(tag)) groups.set(tag, [])
       groups.get(tag)!.push(line)
     }
   }
-  const tagNames = [...groups.keys()].filter((t) => t !== UNTAGGED).sort((a, b) => a.localeCompare(b))
-  if (groups.has(UNTAGGED)) tagNames.push(UNTAGGED)
+  const last = [OTHER_TAGS, UNTAGGED]
+  const tagNames = [...groups.keys()].sort(
+    (a, b) => last.indexOf(a) - last.indexOf(b) || a.localeCompare(b),
+  )
   return tagNames.map((tag) => [tag, sortLines(groups.get(tag)!, sortMode)])
 }
 
@@ -127,4 +132,9 @@ export function colorBreakdown(lines: DeckLine[]): ColorBucket[] {
   buckets.push({ label: 'Colorless', color: '#a6a6a6', count: counts.Colorless })
   buckets.push({ label: 'Multicolor', color: '#d4af37', count: counts.Multicolor })
   return buckets.filter((b) => b.count > 0)
+}
+
+/** Rooms are printed as two halves that are read with the card on its side. */
+export function isRoom(card: Card): boolean {
+  return /\bRoom\b/.test(card.type_line ?? '')
 }

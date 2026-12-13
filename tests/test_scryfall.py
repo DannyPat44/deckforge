@@ -106,7 +106,7 @@ def test_every_expected_key_is_present():
     """The web backend's CardOut model reads these by name."""
     simplified = _simplify_card({"name": "X"})
     assert set(simplified) == {
-        "name", "mana_cost", "cmc", "type_line", "oracle_text", "colors",
+        "layout", "name", "mana_cost", "cmc", "type_line", "oracle_text", "colors",
         "color_identity", "power", "toughness", "rarity", "set", "set_name",
         "collector_number", "tcgplayer_id", "price_usd", "price_usd_foil",
         "image_url", "scryfall_uri",

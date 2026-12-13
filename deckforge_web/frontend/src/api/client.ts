@@ -1,4 +1,16 @@
-import type { Card, ClaudeCommandStatus, CurveStats, Deck, DeckAvailability, DeckCard, DeckSummary } from '../types'
+import type {
+  Card,
+  ClaudeCommandStatus,
+  CurveStats,
+  Deck,
+  DeckAvailability,
+  DeckCard,
+  DeckSummary,
+  Friend,
+  Replacement,
+  SwapAction,
+  Wishlist,
+} from '../types'
 
 const BASE = '/api'
 
@@ -51,6 +63,8 @@ export function saveDeck(
     side: DeckCard[]
     theme: string
     commander?: string | null
+    // The revision these edits started from. A 409 means the deck has changed since.
+    revision: string | null
     // Omit this (or pass undefined) to KEEP the deck's saved flag -- that is
     // what DeckSaveIn.assembled = None means on the backend. JSON.stringify
     // drops undefined keys, so the editor's autosave, which never sets it,
@@ -64,6 +78,17 @@ export function saveDeck(
     method: 'PUT',
     body: JSON.stringify(payload),
   })
+}
+
+export function changeSwap(name: string, action: SwapAction): Promise<Deck> {
+  return request(`/decks/${encodeURIComponent(name)}/swaps`, {
+    method: 'POST',
+    body: JSON.stringify(action),
+  })
+}
+
+export function findReplacements(name: string, q: string): Promise<Replacement[]> {
+  return request(`/decks/${encodeURIComponent(name)}/replacements?q=${encodeURIComponent(q)}`)
 }
 
 export function deleteDeck(name: string): Promise<{ deleted: string }> {
@@ -151,4 +176,19 @@ export function getClaudeCommandStatus(jobId: string): Promise<ClaudeCommandStat
 
 export function cancelClaudeCommand(jobId: string): Promise<{ cancelled: boolean }> {
   return request(`/command/${jobId}`, { method: 'DELETE' })
+}
+
+export function listFriends(): Promise<Friend[]> {
+  return request('/friends')
+}
+
+export function getWishlist(friend: string): Promise<Wishlist> {
+  return request(`/friends/${encodeURIComponent(friend)}/wishlist`)
+}
+
+export function setWishlistCut(friend: string, name: string, cut: boolean): Promise<Wishlist> {
+  return request(`/friends/${encodeURIComponent(friend)}/wishlist/cut`, {
+    method: 'PUT',
+    body: JSON.stringify({ name, cut }),
+  })
 }

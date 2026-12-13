@@ -22,7 +22,10 @@ pytest.importorskip("fastapi", reason="web backend tests need deckforge_web/back
 
 from app import db  # noqa: E402
 from app.routers import decks as routes  # noqa: E402
-from app.schemas import DeckImportReplaceIn, DeckSaveIn  # noqa: E402
+from app.schemas import DeckImportReplaceIn, DeckSaveIn, SwapActionIn  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
+
+from deckforge_shared import storage  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +46,12 @@ def save_in(**kwargs):
     return DeckSaveIn.model_validate(kwargs)
 
 
+def save_deck(name, payload):
+    """A save from a tab that has the latest copy."""
+    payload.revision = storage.deck_revision(name)
+    return routes.save_deck(name, payload)
+
+
 # ==========================================================================
 # assembled -- regression 2faef17
 # ==========================================================================
@@ -57,7 +66,7 @@ def test_gui_autosave_without_the_field_keeps_the_flag(store, helpers):
         "theme": "t", "commander": "Nelly Borca", "assembled": True,
     })
 
-    out = routes.save_deck("Nelly", save_in(
+    out = save_deck("Nelly", save_in(
         main=[{"name": "Sol Ring", "qty": 1}, {"name": "War Room", "qty": 1}],
         side=[], theme="t", commander="Nelly Borca",
     ))
@@ -80,7 +89,7 @@ def test_saving_deck_context_keeps_cards_tags_commander_assembled_and_link(store
     })
     store.set_deck_moxfield_id("Nelly", "abc123")
 
-    routes.save_deck("Nelly", save_in(
+    save_deck("Nelly", save_in(
         main=[{"name": "Nelly Borca", "qty": 1, "tags": ["commander"]}],
         side=[{"name": "Sol Ring", "qty": 1, "tags": ["ramp"]}],
         theme=CONTEXT, commander="Nelly Borca", allow_invalid_context=True,
@@ -98,25 +107,25 @@ def test_saving_deck_context_keeps_cards_tags_commander_assembled_and_link(store
 def test_assembled_false_from_the_api_clears_it(store, helpers):
     store._save_deck_raw("Nelly", {"name": "Nelly", "main": [], "side": [], "theme": "",
                                    "assembled": True})
-    out = routes.save_deck("Nelly", save_in(main=[], side=[], theme="", assembled=False))
+    out = save_deck("Nelly", save_in(main=[], side=[], theme="", assembled=False))
     assert "assembled" not in helpers.read_deck("Nelly")
     assert out.assembled is False
 
 
 def test_assembled_true_from_the_api_sets_it(helpers):
-    routes.save_deck("Nelly", save_in(main=[], side=[], theme="", assembled=True))
+    save_deck("Nelly", save_in(main=[], side=[], theme="", assembled=True))
     assert helpers.read_deck("Nelly").get("assembled") is True
 
 
 def test_a_deck_created_fresh_from_the_gui_has_no_assembled_key(helpers):
-    routes.save_deck("Brand New", save_in(main=[], side=[], theme=""))
+    save_deck("Brand New", save_in(main=[], side=[], theme=""))
     assert "assembled" not in helpers.read_deck("Brand New")
 
 
 def test_the_web_and_mcp_paths_agree_on_an_omitted_flag(server, store, helpers):
     """Both writers, same file, same rule -- which is the whole point."""
     server.deck_save("Shared", helpers.cards(("Sol Ring", 1)), assembled=True)
-    routes.save_deck("Shared", save_in(main=[{"name": "Sol Ring", "qty": 1}], side=[],
+    save_deck("Shared", save_in(main=[{"name": "Sol Ring", "qty": 1}], side=[],
                                        theme=""))
     assert helpers.read_deck("Shared").get("assembled") is True
 
@@ -165,7 +174,6 @@ def test_import_replace_keeps_theme_commander_and_assembled(store, helpers,
 
 
 def test_import_replace_of_an_unknown_deck_is_a_404(no_card_lookups):
-    from fastapi import HTTPException
 
     with pytest.raises(HTTPException) as excinfo:
         routes.import_replace_deck("nope", DeckImportReplaceIn(text="Deck\n1 Sol Ring"))
@@ -211,7 +219,6 @@ def test_list_decks_reports_counts_and_assembled(server, helpers):
 
 def test_create_deck_then_conflict(no_card_lookups):
     from app.schemas import DeckCreateIn
-    from fastapi import HTTPException
 
     assert routes.create_deck(DeckCreateIn(name="New", theme="t")).name == "New"
     with pytest.raises(HTTPException) as excinfo:
@@ -231,7 +238,6 @@ def test_get_deck_returns_tags_and_commander(store, no_card_lookups):
 
 
 def test_get_unknown_deck_is_a_404(no_card_lookups):
-    from fastapi import HTTPException
 
     with pytest.raises(HTTPException) as excinfo:
         routes.get_deck("nope")
@@ -347,18 +353,165 @@ BAD_CONTEXT = "Summary.\n\nNOTES:\n- x"
 
 
 def test_save_rejects_a_bad_context_and_writes_nothing(store, helpers):
-    from fastapi import HTTPException
 
     store._save_deck_raw("D", {"name": "D", "main": [], "side": [], "theme": "Good."})
     with pytest.raises(HTTPException) as excinfo:
-        routes.save_deck("D", save_in(main=[], side=[], theme=BAD_CONTEXT))
+        save_deck("D", save_in(main=[], side=[], theme=BAD_CONTEXT))
     assert excinfo.value.status_code == 422
     assert "NOTES" in excinfo.value.detail
     assert helpers.read_deck("D")["theme"] == "Good."
 
 
 def test_save_context_override_then_ordinary_autosave(store, helpers):
-    routes.save_deck("D", save_in(main=[], side=[], theme=BAD_CONTEXT, allow_invalid_context=True))
-    routes.save_deck("D", save_in(main=[{"name": "Sol Ring", "qty": 1}], side=[], theme=BAD_CONTEXT))
+    save_deck("D", save_in(main=[], side=[], theme=BAD_CONTEXT, allow_invalid_context=True))
+    save_deck("D", save_in(main=[{"name": "Sol Ring", "qty": 1}], side=[], theme=BAD_CONTEXT))
     saved = helpers.read_deck("D")
     assert saved["theme"] == BAD_CONTEXT and len(saved["main"]) == 1
+
+
+# ==========================================================================
+# stale tabs -- an old copy must never overwrite a newer one
+# ==========================================================================
+@pytest.mark.parametrize("revision", ["old", None])
+def test_a_save_from_a_stale_tab_is_refused(store, helpers, revision):
+    store._save_deck_raw("D", {"name": "D", "main": [{"name": "New", "qty": 1}], "side": []})
+    with pytest.raises(HTTPException) as e:
+        routes.save_deck("D", save_in(main=[{"name": "Old", "qty": 1}], revision=revision))
+    assert e.value.status_code == 409
+    assert helpers.read_deck("D")["main"] == [{"name": "New", "qty": 1}]
+
+
+def test_consecutive_saves_follow_the_revision_each_returns(store, helpers, no_card_lookups):
+    store._save_deck_raw("D", {"name": "D", "main": [], "side": []})
+    revision = routes.get_deck("D").revision
+    for qty in (1, 2):
+        out = routes.save_deck("D", save_in(main=[{"name": "A", "qty": qty}], revision=revision))
+        assert out.revision != revision
+        revision = out.revision
+    assert helpers.read_deck("D")["main"][0]["qty"] == 2
+
+
+# ==========================================================================
+# swaps
+# ==========================================================================
+def swap_in(**kwargs):
+    return SwapActionIn.model_validate(kwargs)
+
+
+def test_swap_round_trip_and_autosave_keeps_it(store, helpers, no_card_lookups):
+    store._save_deck_raw("D", {"name": "D", "main": [{"name": "A", "qty": 1}], "side": []})
+    out = routes.change_swap("D", swap_in(action="propose", out="A", **{"in": "B"}, reason="r"))
+    assert out.model_dump()["swaps"] == [{"out": "A", "in": "B", "reason": "r", "status": "proposed"}]
+    save_deck("D", save_in(
+        main=[c.model_dump(exclude={"card"}) for c in out.main],
+        side=[c.model_dump(exclude={"card"}) for c in out.side],
+    ))
+    assert routes.get_deck("D").swaps == out.swaps
+
+
+def test_a_failed_swap_is_a_409_and_saves_nothing(store, no_card_lookups):
+    store._save_deck_raw("D", {"name": "D", "main": [], "side": []})
+    before = store.deck_revision("D")
+    with pytest.raises(HTTPException) as e:
+        routes.change_swap("D", swap_in(action="make", out="A", **{"in": "B"}))
+    assert e.value.status_code == 409
+    assert store.deck_revision("D") == before
+
+
+def test_replacements_are_in_color_not_in_the_deck_and_easiest_first(store, monkeypatch):
+    def card(name, identity):
+        return {"name": name, "name_key": name, "color_identity": identity,
+                "fetched_at": "", "price_updated_at": ""}
+
+    store._save_deck_raw("D", {"name": "D", "commander": "Boss", "side": [],
+                               "main": [{"name": "Have", "qty": 1}, {"name": "Swamp", "qty": 1}]})
+    store._save_collection([{"name": "Mine", "qty": 1}])
+    store._save_collection([{"name": "Lent", "qty": 1}], "friend_x")
+    monkeypatch.setattr(routes.cache, "get_cards_bulk", lambda names: {"boss": card("Boss", ["B"])})
+    searched = []
+
+    def search(q, limit, scryfall_filter):
+        searched.append(scryfall_filter)
+        return [card("Shop", ["B"]), card("Lent", []), card("Blue", ["U"]), card("Have", ["B"]),
+                card("Swamp", ["B"]), card("Mine", ["B"])]
+
+    monkeypatch.setattr(routes.cache, "search_cards", search)
+    found = routes.find_replacements("D", "x")
+    assert [(r.card.name, r.status) for r in found] == [
+        ("Swamp", "owned"), ("Mine", "owned"), ("Lent", "friend"), ("Shop", "buy"),
+    ]
+    assert searched == ["id<=B f:commander"]
+
+
+def test_cards_cached_before_layouts_were_stored_are_fetched_again(monkeypatch):
+    from app import cache
+
+    with db.get_conn() as conn:
+        conn.execute("DELETE FROM cards")
+        conn.execute("ALTER TABLE cards DROP COLUMN layout")
+        conn.executemany(
+            "INSERT INTO cards (name_key, name, fetched_at, price_updated_at) VALUES (?, ?, '', '')",
+            [("a // b", "A // B"), ("plain", "Plain")],
+        )
+    db.init_db()
+    posted = []
+
+    class Response:
+        ok, status_code = True, 200
+
+        def json(self):
+            return {"data": [{"name": "A // B", "layout": "transform"}]}
+
+    def post(url, json, **kwargs):
+        posted.append(json["identifiers"])
+        return Response()
+
+    monkeypatch.setattr(cache.requests, "post", post)
+    cards = cache.get_cards_bulk(["A // B", "Plain"])
+    assert posted == [[{"name": "A // B"}]]
+    assert cards["a // b"]["layout"] == "transform"
+
+
+# ==========================================================================
+# two-sided cards
+# ==========================================================================
+@pytest.mark.parametrize("layout, flips", [("modal_dfc", True), ("transform", True),
+                                           ("adventure", False), ("normal", False), (None, False)])
+def test_only_two_sided_cards_have_a_back_image(monkeypatch, layout, flips):
+    from app import cache
+
+    front = "https://img.example/normal/front/a/b/x.jpg"
+    downloaded = []
+
+    def download(name_key, scryfall_id, url):
+        downloaded.append(url)
+        return "file.jpg" if url else None
+
+    monkeypatch.setattr(cache, "_download_image", download)
+    card = cache._upsert_card({"name": "A // B", "scryfall_id": "x", "image_url": front, "layout": layout})
+    assert downloaded == [front], "the back is only fetched when someone flips the card"
+    assert (card["back_image_url"] == f"{card['image_url']}&face=back") is flips
+    assert bool(cache.back_image(card)) is flips
+    if flips:
+        assert downloaded[-1] == front.replace("/front/", "/back/")
+
+
+# ==========================================================================
+# friend wish lists
+# ==========================================================================
+def test_wishlist_routes_cut_and_restore(store, no_card_lookups):
+    from app.routers import friends
+
+    store._save_collection([{"name": "Lent", "qty": 1}], "friend_chad")
+    store._save_deck_raw("D", {"name": "D", "main": [{"name": "Lent", "qty": 1}], "side": [], "theme": ""})
+    assert friends.list_friends() == [{"key": "friend_chad", "name": "Chad"}]
+    assert [c["name"] for c in friends.get_wishlist("friend_chad")["cards"]] == ["Lent"]
+
+    after = friends.cut_card("friend_chad", friends.CutIn(name="Lent", cut=True))
+    assert after["cards"] == [] and [c["name"] for c in after["cut"]] == ["Lent"]
+    restored = friends.cut_card("friend_chad", friends.CutIn(name="Lent", cut=False))
+    assert [c["name"] for c in restored["cards"]] == ["Lent"]
+
+    with pytest.raises(HTTPException) as missing:
+        friends.get_wishlist("friend_nobody")
+    assert missing.value.status_code == 404

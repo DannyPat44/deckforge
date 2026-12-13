@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import type { BoardName, Card, CurveStats, Deck, DeckAvailability, DeckLine } from '../types'
+import type { BoardName, Card, CurveStats, Deck, DeckAvailability, DeckLine, SwapAction } from '../types'
 import { GROUP_MODES, SORT_MODES, type GroupMode, type SortMode } from '../lib/cardStats'
+import { isCut, SWAP_OUT } from '../lib/tags'
+import { useHiddenTags } from '../lib/useHiddenTags'
+import { useDeck } from '../lib/useDeck'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import {
+  changeSwap,
   exportDeckAndOpenMoxfield,
   getAvailability,
   getCurve,
@@ -11,33 +15,42 @@ import {
   importReplaceDeck,
   importReplaceDeckFromMoxfield,
   refreshDeck,
-  saveDeck,
 } from '../api/client'
 import DeckColumn from './DeckColumn'
+import TagFilter from './TagFilter'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
-import CardPreview from './CardPreview'
 import DeckAnalysis from './DeckAnalysis'
 import DeckContextPanel from './DeckContextPanel'
 import { AvailabilityLegend } from './AvailabilityIcon'
 import DeckHeader from './DeckHeader'
+import ConsideringPanel from './ConsideringPanel'
+import HoverPreview, { type Preview } from './HoverPreview'
 
 export default function DeckEditorView() {
   const { name = '' } = useParams()
   const navigate = useNavigate()
-  const [deck, setDeck] = useState<Deck | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { deck, error, notice, setNotice, update, save, replaceWith } = useDeck(name)
+  const revision = deck?.revision
   const [refreshing, setRefreshing] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [savingAssembled, setSavingAssembled] = useState(false)
   const [sortMode, setSortMode] = usePersistedChoice<SortMode>('deckforge.sortMode', SORT_MODES, 'name')
   const [groupMode, setGroupMode] = usePersistedChoice<GroupMode>('deckforge.groupMode', GROUP_MODES, 'type')
-  const [previewCard, setPreviewCard] = useState<Card | null>(null)
+  const [hiddenTags, setHiddenTags] = useHiddenTags(name)
+  const [panel, setPanel] = usePersistedChoice('deckforge.considering', ['open', 'closed'] as const, 'closed')
+  // Only a click animates the panel; arriving on the page with it open doesn't.
+  const [panelMoved, setPanelMoved] = useState(false)
+  const showPanel = (open: boolean) => {
+    setPanelMoved(true)
+    setPanel(open ? 'open' : 'closed')
+  }
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const handleHover = (card: Card | null, replacement?: Card | null) =>
+    setPreview(card && { card, replacement })
   const [availability, setAvailability] = useState<DeckAvailability | null>(null)
   const [curve, setCurve] = useState<CurveStats | null>(null)
-  const saveTimer = useRef<number | undefined>(undefined)
-
   // The symbols and curve are extra information: without them the deck still works.
   const loadDeckInfo = useCallback(() => {
     getAvailability(name)
@@ -48,46 +61,7 @@ export default function DeckEditorView() {
       .catch(() => setCurve(null))
   }, [name])
 
-  useEffect(loadDeckInfo, [loadDeckInfo])
-
-  useEffect(() => {
-    let cancelled = false
-    getDeck(name)
-      .then((d) => !cancelled && setDeck(d))
-      .catch((e) => !cancelled && setError(e.message))
-    return () => {
-      cancelled = true
-    }
-  }, [name])
-
-  const scheduleSave = useCallback(
-    (next: Deck) => {
-      window.clearTimeout(saveTimer.current)
-      saveTimer.current = window.setTimeout(() => {
-        saveDeck(name, {
-          main: next.main.map(({ name, qty, tags }) => ({ name, qty, tags })),
-          side: next.side.map(({ name, qty, tags }) => ({ name, qty, tags })),
-          theme: next.theme,
-          commander: next.commander,
-        })
-          .then(({ context_issues }) => {
-            setDeck((prev) => (prev ? { ...prev, context_issues } : prev))
-            loadDeckInfo()
-          })
-          .catch((e) => setError(e.message))
-      }, 500)
-    },
-    [name, loadDeckInfo],
-  )
-
-  const update = (mutate: (d: Deck) => Deck) => {
-    setDeck((prev) => {
-      if (!prev) return prev
-      const next = mutate(prev)
-      scheduleSave(next)
-      return next
-    })
-  }
+  useEffect(loadDeckInfo, [loadDeckInfo, revision])
 
   const boardOf = (d: Deck, board: BoardName): DeckLine[] => (board === 'main' ? d.main : d.side)
   const withBoard = (d: Deck, board: BoardName, lines: DeckLine[]): Deck =>
@@ -153,43 +127,18 @@ export default function DeckEditorView() {
     )
   }
 
-  const handleContextSave = async (theme: string, allowInvalid: boolean) => {
-    if (!deck) return
-    window.clearTimeout(saveTimer.current)
-    await saveDeck(name, {
-      main: deck.main.map(({ name, qty, tags }) => ({ name, qty, tags })),
-      side: deck.side.map(({ name, qty, tags }) => ({ name, qty, tags })),
-      theme,
-      commander: deck.commander,
-      allow_invalid_context: allowInvalid,
-    })
-    update((d) => ({ ...d, theme }))
-  }
+  const handleContextSave = (theme: string, allowInvalid: boolean) =>
+    save({ theme, allow_invalid_context: allowInvalid })
 
-  // Unlike theme/commander this doesn't ride the debounced autosave: a deck
-  // being built in paper is a deliberate statement, so it's written straight
-  // away and the checkbox then shows what the server actually stored. Note
-  // that `assembled` is the ONE field scheduleSave never sends -- omitted
-  // means "keep the saved value", which is what stops an ordinary edit from
-  // unbuilding a deck a moment after this call sets it.
+  // Written straight away rather than autosaved: marking a deck built is a
+  // deliberate statement. Autosaves never send `assembled`, which the server
+  // takes as "keep the saved value".
   const handleAssembledChange = async (assembled: boolean) => {
-    if (!deck) return
-    // This save carries everything the pending autosave would have, so drop it
-    // rather than let a redundant write land behind us.
-    window.clearTimeout(saveTimer.current)
     setSavingAssembled(true)
     try {
-      const saved = await saveDeck(name, {
-        main: deck.main.map(({ name, qty, tags }) => ({ name, qty, tags })),
-        side: deck.side.map(({ name, qty, tags }) => ({ name, qty, tags })),
-        theme: deck.theme,
-        commander: deck.commander,
-        assembled,
-      })
-      setDeck((prev) => (prev ? { ...prev, assembled: saved.assembled } : prev))
-      loadDeckInfo()
+      await save({ assembled })
     } catch (e) {
-      setError((e as Error).message)
+      setNotice((e as Error).message)
     } finally {
       setSavingAssembled(false)
     }
@@ -198,21 +147,33 @@ export default function DeckEditorView() {
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
-      const fresh = await refreshDeck(name)
-      setDeck(fresh)
+      await replaceWith(() => refreshDeck(name))
     } catch (e) {
-      setError((e as Error).message)
+      setNotice((e as Error).message)
     } finally {
       setRefreshing(false)
     }
   }
+
+  const handleSwap = async (action: SwapAction): Promise<boolean> => {
+    try {
+      await replaceWith(() => changeSwap(name, action))
+      setNotice(null)
+      return true
+    } catch (e) {
+      setNotice((e as Error).message)
+      return false
+    }
+  }
+
+  const reload = () => replaceWith(() => getDeck(name)).catch((e: Error) => setNotice(e.message))
 
   const handleExport = async () => {
     setExporting(true)
     try {
       await exportDeckAndOpenMoxfield(name)
     } catch (e) {
-      setError((e as Error).message)
+      setNotice((e as Error).message)
     } finally {
       setExporting(false)
     }
@@ -221,10 +182,11 @@ export default function DeckEditorView() {
   if (error) return <p className="error">{error}</p>
   if (!deck) return <p>Loading…</p>
 
+  const cutCount = deck.main.filter(isCut).length
   const commanderCard = deck.main.find((l) => l.name === deck.commander)?.card ?? null
 
   return (
-    <div className="deck-editor">
+    <div className={`deck-editor ${panel === 'open' ? 'considering-open' : ''} ${panelMoved ? 'considering-moved' : ''}`}>
       <DeckHeader
         deck={deck}
         commander={commanderCard}
@@ -238,22 +200,29 @@ export default function DeckEditorView() {
         onExport={handleExport}
       />
 
+      {notice && (
+        <div className="deck-notice" role="alert">
+          <span>{notice}</span>
+          <button className="link-button" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <DeckContextPanel value={deck.theme} issues={deck.context_issues} onSave={handleContextSave} />
 
-      <ClaudeCommandBar deckContext={deck.name} onDone={() => getDeck(name).then(setDeck).then(loadDeckInfo)} />
+      <ClaudeCommandBar deckContext={deck.name} onDone={reload} />
 
       {showImport && (
         <ImportModal
           title={`Refresh ${deck.name}'s cards`}
           showNameField={false}
           onClose={() => setShowImport(false)}
-          onSubmit={async ({ text, url }) => {
-            const fresh = url
-              ? await importReplaceDeckFromMoxfield(name, url)
-              : await importReplaceDeck(name, text!)
-            setDeck(fresh)
-            loadDeckInfo()
-          }}
+          onSubmit={({ text, url }) =>
+            replaceWith(() =>
+              url ? importReplaceDeckFromMoxfield(name, url) : importReplaceDeck(name, text!),
+            )
+          }
         />
       )}
 
@@ -279,6 +248,7 @@ export default function DeckEditorView() {
             <option value="type">Sort: Type</option>
             <option value="price">Sort: Price</option>
           </select>
+          <TagFilter deck={deck} shown={groupMode === 'tag'} hidden={hiddenTags} onChange={setHiddenTags} />
           <AvailabilityLegend />
         </div>
         <DeckColumn
@@ -288,6 +258,7 @@ export default function DeckEditorView() {
           availability={availability?.main}
           sortMode={sortMode}
           groupMode={groupMode}
+          hiddenTags={hiddenTags}
           commander={deck.commander}
           onAdd={handleAdd}
           onQtyChange={handleQtyChange}
@@ -295,24 +266,40 @@ export default function DeckEditorView() {
           onMove={handleMove}
           onTagsChange={handleTagsChange}
           onSetCommander={handleSetCommander}
-          onHoverCard={setPreviewCard}
+          onHoverCard={handleHover}
         />
-        <DeckColumn
-          title="Sideboard"
-          board="side"
-          lines={deck.side}
-          availability={availability?.side}
-          sortMode={sortMode}
+        <ConsideringPanel
+          deck={deck}
           groupMode={groupMode}
-          onAdd={handleAdd}
-          onQtyChange={handleQtyChange}
-          onRemove={handleRemove}
-          onMove={handleMove}
-          onTagsChange={handleTagsChange}
-          onHoverCard={setPreviewCard}
+          sortMode={sortMode}
+          hiddenTags={hiddenTags}
+          open={panel === 'open'}
+          scrollOnOpen={panelMoved}
+          onHide={() => showPanel(false)}
+          availability={availability}
+          onAction={handleSwap}
+          onAdd={(card) => handleAdd('side', card)}
+          onMoveToDeck={(cardName) => handleMove('side', cardName)}
+          onRemove={(cardName) => handleRemove('side', cardName)}
+          onUncut={(cardName) => {
+            const tags = deck.main.find((l) => l.name === cardName)?.tags ?? []
+            handleTagsChange('main', cardName, tags.filter((t) => t !== SWAP_OUT))
+          }}
+          onTagsChange={(cardName, tags) => handleTagsChange('side', cardName, tags)}
+          onHoverCard={handleHover}
         />
-        <CardPreview card={previewCard ?? commanderCard} />
       </div>
+      {panel === 'closed' && (
+        <button
+          className="considering-tab"
+          aria-expanded={false}
+          onClick={() => showPanel(true)}
+        >
+          Considering ({deck.side.reduce((sum, l) => sum + l.qty, 0)})
+          {cutCount > 0 && ` · ${cutCount} ${cutCount === 1 ? 'cut' : 'cuts'}`}
+        </button>
+      )}
+      <HoverPreview preview={preview} />
     </div>
   )
 }

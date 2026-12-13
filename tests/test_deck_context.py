@@ -114,7 +114,12 @@ def test_combo_cards_must_be_in_the_mainboard():
 
 
 def test_word_limit():
-    assert "300" in issue("S.\nLIMITS:\n- " + "word " * 300)
+    assert "350" in issue("S.\nLIMITS:\n- " + "word " * 350)
+
+
+def test_word_limit_leaves_room_past_300():
+    text = "S.\nLIMITS:\n- " + "word " * 320
+    assert not any("words; the limit" in i for i in context_issues(text, DECK))
 
 
 def test_prices_are_rejected():
@@ -236,8 +241,8 @@ def test_web_reports_a_bad_context_on_load_and_save(store, monkeypatch):
     monkeypatch.setattr(cache, "get_cards_bulk", lambda names: {})
     store._save_deck_raw("D", {"name": "D", "main": [], "side": [], "theme": BAD})
     assert "NOTES" in decks.get_deck("D").context_issues[0]
-    assert "NOTES" in decks.save_deck("D", DeckSaveIn(theme=BAD)).context_issues[0]
-    assert decks.save_deck("D", DeckSaveIn(theme="Good.")).context_issues == []
+    assert "NOTES" in decks.save_deck("D", DeckSaveIn(theme=BAD, revision=store.deck_revision("D"))).context_issues[0]
+    assert decks.save_deck("D", DeckSaveIn(theme="Good.", revision=store.deck_revision("D"))).context_issues == []
 
 
 def test_curve_section():

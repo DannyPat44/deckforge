@@ -94,6 +94,7 @@ function CurveChart({ stats }: { stats: CurveStats }) {
 
 function CurveDetails({ stats }: { stats: CurveStats }) {
   const modal = stats.modal_lands
+  const later = stats.becomes_land
   const { always, sometimes } = stats.tapped_lands
   const tags = Object.entries(stats.average_by_tag).sort((a, b) => a[1] - b[1])
   return (
@@ -110,6 +111,13 @@ function CurveDetails({ stats }: { stats: CurveStats }) {
             </span>
           )}
         </p>
+        {later.length > 0 && (
+          <p className="land-counts">
+            <span className="has-tip" data-tip={`${later.join(', ')}. Not counted in the odds below`}>
+              <strong>{later.length}</strong> more can become {later.length === 1 ? 'a land' : 'lands'} later
+            </span>
+          </p>
+        )}
         {always.length + sometimes.length > 0 && (
           <p className="land-counts">
             Enter tapped:{' '}

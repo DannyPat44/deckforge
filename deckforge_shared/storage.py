@@ -6,6 +6,7 @@ and filename sanitizing, so a deck saved from one is visible to the other --
 and, for a deck being re-imported over, on what a re-import KEEPS.
 """
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -34,8 +35,24 @@ def _load_deck_raw(name: str) -> dict:
     return json.loads(path.read_text())
 
 
+def deck_revision(name: str) -> str | None:
+    """Identifies a saved deck's exact contents, to spot a save based on an older copy."""
+    path = _deck_path(name)
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.exists() else None
+
+
 def _save_deck_raw(name: str, deck: dict) -> None:
+    """
+    Writes a deck. "swaps" is kept from the saved copy unless the deck brings
+    its own, so imports and card edits that don't know about it can't drop it.
+    """
     deck.setdefault("name", name)
+    if "swaps" not in deck and _deck_path(name).exists():
+        saved = _load_deck_raw(name).get("swaps")
+        if saved:
+            deck["swaps"] = saved
+    elif not deck.get("swaps"):
+        deck.pop("swaps", None)
     for board in ("main", "side"):
         for card in deck.get(board) or []:
             if "tags" in card:

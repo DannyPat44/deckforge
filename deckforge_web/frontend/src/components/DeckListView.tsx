@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import type { DeckSummary } from '../types'
-import { createDeck, deleteDeck, importNewDeck, importNewDeckFromMoxfield, listDecks } from '../api/client'
+import { Link, useNavigate } from 'react-router-dom'
+import type { DeckSummary, Friend } from '../types'
+import {
+  createDeck,
+  deleteDeck,
+  importNewDeck,
+  importNewDeckFromMoxfield,
+  listDecks,
+  listFriends,
+} from '../api/client'
 import ImportModal from './ImportModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
 import { summarizeContext } from '../lib/deckContext'
 
 export default function DeckListView() {
   const [decks, setDecks] = useState<DeckSummary[]>([])
+  const [friends, setFriends] = useState<Friend[]>([])
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [showImport, setShowImport] = useState(false)
@@ -23,6 +31,11 @@ export default function DeckListView() {
   }
 
   useEffect(load, [])
+  useEffect(() => {
+    listFriends()
+      .then(setFriends)
+      .catch(() => setFriends([]))
+  }, [])
 
   const handleCreate = async () => {
     if (!newName.trim()) return
@@ -51,6 +64,16 @@ export default function DeckListView() {
   return (
     <div className="deck-list">
       <h1>DeckForge</h1>
+      {friends.length > 0 && (
+        <nav className="friend-links">
+          Borrow from:
+          {friends.map((f) => (
+            <Link key={f.key} to={`/friends/${encodeURIComponent(f.key)}`}>
+              {f.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       {error && <p className="error">{error}</p>}
 
       <div className="new-deck-form">

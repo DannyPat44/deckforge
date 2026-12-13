@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS cards (
   local_image_path    TEXT,
   scryfall_uri        TEXT,
   fetched_at          TEXT NOT NULL,
-  price_updated_at    TEXT NOT NULL
+  price_updated_at    TEXT NOT NULL,
+  layout              TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_cards_name ON cards(name);
@@ -61,3 +62,5 @@ def get_conn() -> sqlite3.Connection:
 def init_db() -> None:
     with get_conn() as conn:
         conn.executescript(SCHEMA)
+        if "layout" not in {row["name"] for row in conn.execute("PRAGMA table_info(cards)")}:
+            conn.execute("ALTER TABLE cards ADD COLUMN layout TEXT")

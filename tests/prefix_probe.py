@@ -99,7 +99,7 @@ def call(fn, *args, **kwargs) -> Any:
 
 
 def own(name):
-    return "own:" + name
+    return "own:" + name.lower()  # storage lowercases tags on save
 
 
 def board_names(board):

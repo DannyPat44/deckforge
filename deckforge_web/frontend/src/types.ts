@@ -20,6 +20,8 @@ export interface Card {
   fetched_at: string
   price_updated_at: string
   image_url: string | null
+  // Only on cards with a different card on the back.
+  back_image_url: string | null
 }
 
 export interface DeckCard {
@@ -46,6 +48,28 @@ export interface Deck {
   main: DeckLine[]
   side: DeckLine[]
   context_issues: string[]
+  swaps: Swap[]
+  // Which saved copy this is; sent back with edits so a stale one is refused.
+  revision: string | null
+}
+
+export interface Swap {
+  out: string
+  // null on a rejected cut: the card stays in the deck.
+  in: string | null
+  reason: string
+  status: 'proposed' | 'kept' | 'rejected'
+}
+
+export interface SwapAction {
+  action: 'propose' | 'keep' | 'reject' | 'forget' | 'make'
+  out: string
+  in: string | null
+  reason?: string
+}
+
+export interface Replacement extends Availability {
+  card: Card
 }
 
 export interface DeckSummary {
@@ -55,6 +79,7 @@ export interface DeckSummary {
   side_count: number
   assembled: boolean
   context_issues: string[]
+  revision: string | null
 }
 
 export type BoardName = 'main' | 'side'
@@ -77,6 +102,7 @@ export interface LandOdds {
 export interface CurveStats {
   lands: number
   modal_lands: string[]
+  becomes_land: string[]
   tapped_lands: { always: string[]; sometimes: string[] }
   average_mana_value: number
   median_mana_value: number
@@ -96,4 +122,31 @@ export interface ClaudeCommandStatus {
   cost_usd?: number | null
   duration_ms?: number | null
   is_error: boolean
+}
+
+export interface Friend {
+  key: string
+  name: string
+}
+
+export interface WishlistWant {
+  deck: string
+  board: BoardName
+  qty: number
+  built: boolean
+  status: AvailabilityStatus
+  detail: string
+}
+
+export interface WishlistCard {
+  name: string
+  friend_copies: number
+  wants: WishlistWant[]
+  card: Card | null
+}
+
+export interface Wishlist {
+  friend: string
+  cards: WishlistCard[]
+  cut: WishlistCard[]
 }

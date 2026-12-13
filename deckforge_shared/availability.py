@@ -1,6 +1,7 @@
 """Where the cards in a deck would come from: owned, on order, a friend, or a shop."""
 
 import json
+from collections.abc import Callable
 
 from deckforge_shared import orders
 from deckforge_shared.decklist_text import _primary_face
@@ -71,22 +72,32 @@ def _counts(entries: list) -> dict[str, int]:
     return out
 
 
+def friend_name(collection_name: str) -> str:
+    """How a friend's collection is shown: friend_mary_ann is Mary Ann."""
+    return collection_name.removeprefix(FRIEND_PREFIX).replace("_", " ").title()
+
+
 def _friend_counts() -> dict[str, dict[str, int]]:
     """{display name: {card key: copies}} for every friend's collection."""
     return {
-        path.stem.removeprefix(FRIEND_PREFIX).replace("_", " ").title(): _counts(_load_collection(path.stem))
+        friend_name(path.stem): _counts(_load_collection(path.stem))
         for path in sorted(COLLECTIONS_DIR.glob(f"{FRIEND_PREFIX}*.json"))
     }
 
 
-def deck_availability(deck_name: str) -> dict[str, dict[str, dict[str, str]]]:
+# Best first.
+STATUSES = ("owned", "in_use", "ordered", "friend", "buy")
+
+
+def card_sources(deck_name: str) -> Callable[[str, int, bool], dict[str, str]]:
     """
-    {"main" | "side": {card name: {"status", "detail"}}} for a saved deck.
+    A lookup of where copies of a card would come from for this deck, as
+    {"status", "detail"}, given its name, the copies needed, and whether
+    they're already sleeved in the deck.
 
     status, best source first: "owned" (a copy is free), "in_use" (all of
     them are in other built decks), "ordered", "friend", or "buy".
     """
-    deck = _load_deck_raw(deck_name)
     entries = _load_collection()
     mine = _counts(entries)
     friends = _friend_counts()
@@ -122,6 +133,13 @@ def deck_availability(deck_name: str) -> dict[str, dict[str, dict[str, str]]]:
             ),
         }
 
+    return source
+
+
+def deck_availability(deck_name: str) -> dict[str, dict[str, dict[str, str]]]:
+    """{"main" | "side": {card name: {"status", "detail"}}} for a saved deck."""
+    deck = _load_deck_raw(deck_name)
+    source = card_sources(deck_name)
     built = bool(deck.get("assembled"))
     in_main: dict[str, int] = {}
     out: dict[str, dict[str, dict[str, str]]] = {"main": {}, "side": {}}

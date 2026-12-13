@@ -3,6 +3,7 @@ import type { Availability, DeckLine, Card } from '../types'
 import AvailabilityIcon from './AvailabilityIcon'
 import CopyNameButton from './CopyNameButton'
 import CardDetailPanel from './CardDetailPanel'
+import { isCut, SWAP_OUT, visibleTags } from '../lib/tags'
 import ManaCost from './ManaCost'
 
 interface Props {
@@ -32,18 +33,20 @@ export default function CardRowEditable({
 }: Props) {
   const [showDetail, setShowDetail] = useState(false)
   const [editingTags, setEditingTags] = useState(false)
-  const [tagInput, setTagInput] = useState((line.tags ?? []).join(', '))
+  const [tagInput, setTagInput] = useState('')
+
+  const tags = visibleTags(line)
+  const cut = isCut(line)
+  const save = (next: string[], cutting = cut) => onTagsChange(cutting ? [...next, SWAP_OUT] : next)
 
   const commitTags = () => {
-    const tags = tagInput
+    const typed = tagInput
       .split(',')
       .map((t) => t.trim())
-      .filter(Boolean)
-    onTagsChange(tags)
+      .filter((t) => t && t !== SWAP_OUT)
+    save(typed)
     setEditingTags(false)
   }
-
-  const tags = line.tags ?? []
 
   const startEditingTags = () => {
     setTagInput(tags.join(', '))
@@ -51,17 +54,15 @@ export default function CardRowEditable({
   }
 
   const removeTag = (tag: string) => {
-    onTagsChange(tags.filter((t) => t !== tag))
+    save(tags.filter((t) => t !== tag))
   }
+
+  const toggleCut = () => save(tags, !cut)
 
   const price = line.card?.price_usd ? `$${line.card.price_usd}` : ''
 
   return (
-    <div
-      className="card-row-compact"
-      onMouseEnter={() => onHover(line.card)}
-      onMouseLeave={() => onHover(null)}
-    >
+    <div className={`card-row-compact ${cut ? 'cut' : ''}`}>
       <div className="row-qty">
         <button onClick={() => onQtyChange(Math.max(0, line.qty - 1))} aria-label="Decrease">
           −
@@ -75,7 +76,15 @@ export default function CardRowEditable({
       <AvailabilityIcon availability={availability} />
 
       <div className="row-name-cell">
-        <button className="row-name" onClick={() => setShowDetail(true)} title={line.name}>
+        <button
+          className="row-name"
+          onClick={() => {
+            onHover(null)
+            setShowDetail(true)
+          }}
+          onMouseEnter={() => onHover(line.card)}
+          onMouseLeave={() => onHover(null)}
+        >
           {line.name}
         </button>
         <CopyNameButton name={line.name} />
@@ -129,6 +138,18 @@ export default function CardRowEditable({
           aria-label={isCommander ? 'Unset as commander' : 'Set as commander'}
         >
           ♛
+        </button>
+      )}
+
+      {!isCommander && (
+        <button
+          className={`card-cut ${cut ? 'active' : ''}`}
+          onClick={toggleCut}
+          aria-pressed={cut}
+          data-tip={cut ? "Don't cut" : 'Mark to cut'}
+          aria-label={cut ? "Don't cut" : 'Mark to cut'}
+        >
+          ✂
         </button>
       )}
 

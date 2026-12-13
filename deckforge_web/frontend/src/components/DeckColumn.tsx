@@ -10,6 +10,7 @@ interface Props {
   availability?: Record<string, Availability>
   sortMode: SortMode
   groupMode: GroupMode
+  hiddenTags: readonly string[]
   commander?: string | null
   onAdd: (board: BoardName, card: Card) => void
   onQtyChange: (board: BoardName, name: string, qty: number) => void
@@ -27,6 +28,7 @@ export default function DeckColumn({
   availability,
   sortMode,
   groupMode,
+  hiddenTags,
   commander,
   onAdd,
   onQtyChange,
@@ -38,8 +40,8 @@ export default function DeckColumn({
 }: Props) {
   const total = lines.reduce((sum, l) => sum + l.qty, 0)
   const groups =
-    groupMode === 'tag' ? groupByTag(lines, sortMode) : groupByCategory(lines, sortMode, commander)
-  const moveLabel = board === 'main' ? 'Move to Sideboard' : 'Move to Mainboard'
+    groupMode === 'tag' ? groupByTag(lines, sortMode, hiddenTags) : groupByCategory(lines, sortMode, commander)
+  const moveLabel = board === 'main' ? 'Move to Considering' : 'Move to Mainboard'
 
   return (
     <div className={`deck-column deck-column-${board}`}>
