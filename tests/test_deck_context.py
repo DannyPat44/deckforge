@@ -114,7 +114,12 @@ def test_combo_cards_must_be_in_the_mainboard():
 
 
 def test_word_limit():
-    assert "300" in issue("S.\nLIMITS:\n- " + "word " * 300)
+    assert "350" in issue("S.\nLIMITS:\n- " + "word " * 350)
+
+
+def test_word_limit_leaves_room_past_300():
+    text = "S.\nLIMITS:\n- " + "word " * 320
+    assert not any("words; the limit" in i for i in context_issues(text, DECK))
 
 
 def test_prices_are_rejected():
