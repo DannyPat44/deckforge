@@ -18,3 +18,10 @@ test('a card goes under its main type, whatever its other half is', () => {
   assert.equal(category('Instant // Land'), 'Instant')
   assert.equal(category('Artifact Creature — Golem'), 'Creature')
 })
+
+test('artifact and enchantment lands go under Land', () => {
+  const category = (type_line: string) => categorize({ type_line } as Card)
+  assert.equal(category('Artifact Land'), 'Land')
+  assert.equal(category('Enchantment Land — Urza’s Saga'), 'Land')
+  assert.equal(category('Land Creature — Forest Dryad'), 'Creature')
+})
