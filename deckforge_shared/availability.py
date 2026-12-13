@@ -72,10 +72,15 @@ def _counts(entries: list) -> dict[str, int]:
     return out
 
 
+def friend_name(collection_name: str) -> str:
+    """How a friend's collection is shown: friend_mary_ann is Mary Ann."""
+    return collection_name.removeprefix(FRIEND_PREFIX).replace("_", " ").title()
+
+
 def _friend_counts() -> dict[str, dict[str, int]]:
     """{display name: {card key: copies}} for every friend's collection."""
     return {
-        path.stem.removeprefix(FRIEND_PREFIX).replace("_", " ").title(): _counts(_load_collection(path.stem))
+        friend_name(path.stem): _counts(_load_collection(path.stem))
         for path in sorted(COLLECTIONS_DIR.glob(f"{FRIEND_PREFIX}*.json"))
     }
 

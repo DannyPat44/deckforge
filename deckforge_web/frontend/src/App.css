@@ -132,6 +132,141 @@
   opacity: 0.8;
 }
 
+.friend-links {
+  display: flex;
+  gap: 12px;
+  margin: -12px 0 20px;
+  font-size: 14px;
+}
+
+.friend-links a {
+  color: var(--accent);
+}
+
+/* Friend wish lists */
+.wishlist .back-link {
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.wishlist-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 12px 0 20px;
+}
+
+.wishlist-header h1 {
+  margin: 0;
+  font-size: 32px;
+}
+
+.wishlist-summary {
+  margin: 4px 0 0;
+  opacity: 0.7;
+}
+
+.wishlist-rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.wishlist-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) 150px minmax(0, 2fr) 64px 64px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.wishlist-row + .wishlist-row {
+  border-top: 1px solid var(--border);
+}
+
+.wishlist-row:hover {
+  background: var(--accent-bg);
+}
+
+.wishlist-row:hover .row-copy {
+  opacity: 0.6;
+}
+
+.wishlist-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-h);
+}
+
+.wishlist-copies {
+  opacity: 0.75;
+}
+
+.wishlist-copies.short {
+  color: var(--danger);
+  opacity: 1;
+}
+
+.wishlist-wants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wishlist-want {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-h);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.wishlist-want:hover {
+  border-color: var(--accent);
+}
+
+.wishlist-note {
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.wishlist-price {
+  text-align: right;
+}
+
+.wishlist-row .link-button {
+  justify-self: end;
+}
+
+.wishlist-cut {
+  margin-top: 20px;
+}
+
+.wishlist-cut summary {
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .wishlist-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .wishlist-wants {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Deck context */
 .deck-context {
   margin-bottom: 16px;
@@ -951,7 +1086,8 @@
 }
 
 .deck-view-controls select,
-.deck-context-actions button {
+.deck-context-actions button,
+.wishlist-header button {
   height: 34px;
   padding: 0 12px;
   border-radius: 8px;

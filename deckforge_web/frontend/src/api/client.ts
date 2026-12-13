@@ -6,8 +6,10 @@ import type {
   DeckAvailability,
   DeckCard,
   DeckSummary,
+  Friend,
   Replacement,
   SwapAction,
+  Wishlist,
 } from '../types'
 
 const BASE = '/api'
@@ -174,4 +176,19 @@ export function getClaudeCommandStatus(jobId: string): Promise<ClaudeCommandStat
 
 export function cancelClaudeCommand(jobId: string): Promise<{ cancelled: boolean }> {
   return request(`/command/${jobId}`, { method: 'DELETE' })
+}
+
+export function listFriends(): Promise<Friend[]> {
+  return request('/friends')
+}
+
+export function getWishlist(friend: string): Promise<Wishlist> {
+  return request(`/friends/${encodeURIComponent(friend)}/wishlist`)
+}
+
+export function setWishlistCut(friend: string, name: string, cut: boolean): Promise<Wishlist> {
+  return request(`/friends/${encodeURIComponent(friend)}/wishlist/cut`, {
+    method: 'PUT',
+    body: JSON.stringify({ name, cut }),
+  })
 }

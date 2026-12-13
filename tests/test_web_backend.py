@@ -494,3 +494,24 @@ def test_only_two_sided_cards_have_a_back_image(monkeypatch, layout, flips):
     assert bool(cache.back_image(card)) is flips
     if flips:
         assert downloaded[-1] == front.replace("/front/", "/back/")
+
+
+# ==========================================================================
+# friend wish lists
+# ==========================================================================
+def test_wishlist_routes_cut_and_restore(store, no_card_lookups):
+    from app.routers import friends
+
+    store._save_collection([{"name": "Lent", "qty": 1}], "friend_chad")
+    store._save_deck_raw("D", {"name": "D", "main": [{"name": "Lent", "qty": 1}], "side": [], "theme": ""})
+    assert friends.list_friends() == [{"key": "friend_chad", "name": "Chad"}]
+    assert [c["name"] for c in friends.get_wishlist("friend_chad")["cards"]] == ["Lent"]
+
+    after = friends.cut_card("friend_chad", friends.CutIn(name="Lent", cut=True))
+    assert after["cards"] == [] and [c["name"] for c in after["cut"]] == ["Lent"]
+    restored = friends.cut_card("friend_chad", friends.CutIn(name="Lent", cut=False))
+    assert [c["name"] for c in restored["cards"]] == ["Lent"]
+
+    with pytest.raises(HTTPException) as missing:
+        friends.get_wishlist("friend_nobody")
+    assert missing.value.status_code == 404

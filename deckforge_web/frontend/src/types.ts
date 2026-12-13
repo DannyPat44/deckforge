@@ -123,3 +123,30 @@ export interface ClaudeCommandStatus {
   duration_ms?: number | null
   is_error: boolean
 }
+
+export interface Friend {
+  key: string
+  name: string
+}
+
+export interface WishlistWant {
+  deck: string
+  board: BoardName
+  qty: number
+  built: boolean
+  status: AvailabilityStatus
+  detail: string
+}
+
+export interface WishlistCard {
+  name: string
+  friend_copies: number
+  wants: WishlistWant[]
+  card: Card | null
+}
+
+export interface Wishlist {
+  friend: string
+  cards: WishlistCard[]
+  cut: WishlistCard[]
+}
