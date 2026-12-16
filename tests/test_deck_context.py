@@ -92,9 +92,10 @@ def test_section_lines_must_be_list_items():
     assert "list item" in issue("S.\nLIMITS:\nBracket 3.")
 
 
-def test_too_many_items():
-    text = "S.\nRULES:\n" + "\n".join(f"- When {i}, do it." for i in range(7))
-    assert issue(text) == "RULES has 7 items; the limit is 5."
+def test_sections_take_any_number_of_items():
+    wincons = "\n".join(f"{i}. Card {i} (engine): wins." for i in range(1, 8))
+    synergies = "\n".join(f"- Card {i} + Card {i + 1}: do it." for i in range(6))
+    assert context_issues(f"S.\nWINCONS:\n{wincons}\nSYNERGIES:\n{synergies}", DECK) == []
 
 
 @pytest.mark.parametrize("text", [

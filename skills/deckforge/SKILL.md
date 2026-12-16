@@ -261,8 +261,7 @@ LIMITS:
 ```
 
 Only the summary is required: one sentence, 140 characters. Sections keep this
-order, and limits are 6, 5, 5, 4, 3, 4 and 3 items. Aim for 200 words; the maximum is
-350. COMBOS lists every card that must be in play, and only mainboard cards.
+order. Aim for 200 words; the maximum is 350. COMBOS lists every card that must be in play, and only mainboard cards.
 SYNERGIES is for non-obvious plays and common mistakes.
 CURVE is the judgment, not the numbers: which turns are crowded or empty, what
 the commander's cost and any discounts change. Read `mana_curve` from
