@@ -5,16 +5,16 @@ import re
 SUMMARY_MAX = 140
 WORD_MAX = 350
 
-# Section -> (item limit, what an item must match, how to describe that), in
-# the order the sections must appear.
-SECTIONS: dict[str, tuple[int, str, str]] = {
-    "WINCONS": (6, r".+ \(.+\): .+", "Card (role): why it wins"),
-    "COMBOS": (5, r".+ \+ .+: .+", "Card + Card: result. Needs: anything else required"),
-    "RULES": (5, r"When .+, .+", "When adding, cutting or comparing, do X because Y"),
-    "SYNERGIES": (4, r".+ \+ .+: .+", "Card + Card: what to do or avoid"),
-    "CURVE": (3, r".+: .+", "Area: what the curve needs and why"),
-    "IMPROVEMENTS": (4, r".+: .+", "Area: what is weak and how to fix it"),
-    "LIMITS": (3, r".+", "Bracket, Game Changers or combo policy"),
+# Section -> (what an item must match, how to describe that), in the order the
+# sections must appear.
+SECTIONS: dict[str, tuple[str, str]] = {
+    "WINCONS": (r".+ \(.+\): .+", "Card (role): why it wins"),
+    "COMBOS": (r".+ \+ .+: .+", "Card + Card: result. Needs: anything else required"),
+    "RULES": (r"When .+, .+", "When adding, cutting or comparing, do X because Y"),
+    "SYNERGIES": (r".+ \+ .+: .+", "Card + Card: what to do or avoid"),
+    "CURVE": (r".+: .+", "Area: what the curve needs and why"),
+    "IMPROVEMENTS": (r".+: .+", "Area: what is weak and how to fix it"),
+    "LIMITS": (r".+", "Bracket, Game Changers or combo policy"),
 }
 _HEADING = re.compile(r"([A-Z][A-Z ]{2,})(?:\([^)]*\))?:(.*)")
 _ITEM = re.compile(r"(?:\d+[.)]|[-*])\s+(.+)")
@@ -45,7 +45,7 @@ def _is_in_deck(name: str, deck: dict) -> bool:
 
 
 def _item_issues(section: str, item: str, deck: dict) -> list[str]:
-    _, pattern, shape = SECTIONS[section]
+    pattern, shape = SECTIONS[section]
     if not re.fullmatch(pattern, item):
         return [f'{section} item "{item[:60]}" should look like "{shape}".']
     if section != "COMBOS":
@@ -107,11 +107,8 @@ def context_issues(text: str, deck: dict) -> list[str]:
     if list(counts) != [name for name in SECTIONS if name in counts]:
         issues.append(f"Put the sections in this order: {', '.join(SECTIONS)}.")
     for name, count in counts.items():
-        limit = SECTIONS[name][0]
         if count == 0:
             issues.append(f"{name} is empty.")
-        elif count > limit:
-            issues.append(f"{name} has {count} items; the limit is {limit}.")
 
     words = len(text.split())
     if words > WORD_MAX:
