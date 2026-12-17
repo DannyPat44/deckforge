@@ -92,6 +92,7 @@ def test_ordered_names_match_collection_names():
     assert key("Thorin, Company's Leader (Extended Art)") == key("Thorin, Company's Leader")
     assert key("Gloin, Dwarf Emissary") == key("Glóin, Dwarf Emissary")
     assert key("Treasure Map") == key("Treasure Map // Treasure Cove")
+    assert key("Orb of the Emissary - Alhammarret's Archive") == key("Alhammarret's Archive")
 
 
 # ==========================================================================

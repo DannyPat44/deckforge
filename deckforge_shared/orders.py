@@ -44,15 +44,16 @@ def order_card_key(name: object) -> str:
     """
     The key an ordered card is matched to a collection row by.
 
-    Looser than storage._card_key on purpose, in two ways TCGplayer forces:
+    Looser than storage._card_key on purpose, in three ways TCGplayer forces:
     its listings carry a printing suffix ("Dragon-Cursed Halls (Borderless)",
-    "Thorin, Company's Leader (Extended Art)") that no collection row has, and
-    it drops accents Moxfield keeps ("Gloin, Dwarf Emissary" against
-    "Glóin, Dwarf Emissary"). Both sides go through this key, so the folding
-    can't make one side match and the other not.
+    "Thorin, Company's Leader (Extended Art)") that no collection row has, it
+    puts a flavor name before the real one ("Orb of the Emissary -
+    Alhammarret's Archive"), and it drops accents Moxfield keeps ("Gloin,
+    Dwarf Emissary" against "Glóin, Dwarf Emissary"). Both sides go through
+    this key, so the folding can't make one side match and the other not.
     """
     name = re.sub(r"\s*\([^)]*\)\s*$", "", str(name or ""))
-    name = _primary_face(name)
+    name = _primary_face(name).rsplit(" - ", 1)[-1]
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     return re.sub(r"\s+", " ", name).strip().lower()
 
