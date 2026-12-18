@@ -150,3 +150,40 @@ export interface Wishlist {
   cards: WishlistCard[]
   cut: WishlistCard[]
 }
+
+export interface DeckVersion {
+  version: number
+  saved_at: string | null
+  source: string | null
+  label: string | null
+  edits: number
+  restored_from: number | null
+  main_count: number
+  side_count: number
+  commander: string | string[] | null
+}
+
+export interface DeckHistory {
+  deck: string
+  deleted: boolean
+  current_version: number | null
+  versions: DeckVersion[]
+}
+
+export interface BoardDiff {
+  added: { name: string; qty: number }[]
+  removed: { name: string; qty: number }[]
+  qty_changed: { name: string; from: number; to: number }[]
+}
+
+export interface DeckDiff {
+  from: DeckVersion
+  to: DeckVersion
+  main: BoardDiff
+  side: BoardDiff
+  tags_changed?: { name: string; added: string[]; removed: string[] }[]
+  theme_changed?: boolean
+  commander?: { from: string | string[] | null; to: string | string[] | null }
+  assembled?: { from: boolean; to: boolean }
+  summary: string
+}

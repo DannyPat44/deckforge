@@ -110,6 +110,29 @@ class DeckSaveIn(BaseModel):
     revision: str | None = None
 
 
+class DeckVersionOut(BaseModel):
+    version: int
+    saved_at: str | None = None
+    source: str | None = None
+    label: str | None = None
+    edits: int = 1
+    restored_from: int | None = None
+    main_count: int = 0
+    side_count: int = 0
+    commander: str | list[str] | None = None
+
+
+class DeckHistoryOut(BaseModel):
+    deck: str
+    deleted: bool = False
+    current_version: int | None = None
+    versions: list[DeckVersionOut]
+
+
+class CheckpointIn(BaseModel):
+    label: str
+
+
 class RefreshCardsIn(BaseModel):
     names: list[str]
 

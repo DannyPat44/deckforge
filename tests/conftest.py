@@ -218,6 +218,9 @@ def clean_store():
         directory.mkdir(parents=True, exist_ok=True)
         for path in directory.glob("*.json"):
             path.unlink()
+    # Version history is a tree of per-deck directories, not flat files.
+    assert str(storage.HISTORY_DIR).startswith(str(ISOLATED_HOME)), storage.HISTORY_DIR
+    shutil.rmtree(storage.HISTORY_DIR, ignore_errors=True)
     yield
 
 

@@ -30,8 +30,8 @@ from mcp.server.fastmcp import FastMCP
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from deckforge_shared import history, swaps
 from deckforge_shared import orders as order_store
-from deckforge_shared import swaps
 from deckforge_shared import tokens as token_tools
 from deckforge_shared.availability import _assembled_commitments
 from deckforge_shared.deck_context import summarize_context
@@ -67,8 +67,8 @@ from deckforge_shared.storage import (
     collection_links,
     collection_source,
     deck_links,
+    delete_deck,
     forget_collection_link,
-    forget_deck_link,
     rename_deck,
     set_collection_source,
     set_deck_moxfield_id,
@@ -195,7 +195,7 @@ def moxfield_fetch_deck(url_or_id: str, save_as: str | None = None) -> dict:
     if save_as:
         deck = _deck_from_moxfield_result(result, save_as)
         result.update(_carry_forward_onto_import(save_as, deck))
-        _save_deck_raw(save_as, deck)
+        _save_deck_raw(save_as, deck, source="import")
         # The stable key a later moxfield_sync matches on, recorded at the one
         # moment we are certain which Moxfield deck this local deck is. Kept
         # beside the deck rather than inside it -- see deckforge_shared.storage.
@@ -596,7 +596,7 @@ def _sync_one_deck(cand: dict, local: dict | None, session: requests.Session,
     if not dry_run and not unchanged:
         if renamed_from:
             rename_deck(renamed_from, target)
-        _save_deck_raw(target, deck)
+        _save_deck_raw(target, deck, source="moxfield-sync")
         set_deck_moxfield_id(target, mox_id, moxfield_name=result["name"])
     elif not dry_run and unchanged:
         # Nothing to write, but a deck matched by name still needs its id
@@ -1037,7 +1037,7 @@ def import_decklist(text: str, save_as: str) -> dict:
     parsed = parse_decklist_text(text)
     deck = {**parsed, "theme": "", "name": save_as}
     report = _carry_forward_onto_import(save_as, deck)
-    _save_deck_raw(save_as, deck)
+    _save_deck_raw(save_as, deck, source="import")
     return {"name": save_as, "main_count": sum(c["qty"] for c in parsed["main"]),
             "side_count": sum(c["qty"] for c in parsed["side"]),
             **report,
@@ -1179,7 +1179,7 @@ def deck_save(
         issues = check_deck(deck)
         if issues:
             raise ValueError("Deck not saved: its context needs fixing.\n- " + "\n- ".join(issues))
-    _save_deck_raw(name, deck)
+    _save_deck_raw(name, deck, source="claude")
     return {
         "saved": name,
         "main_count": sum(c["qty"] for c in deck["main"]),
@@ -1220,21 +1220,92 @@ def deck_swap(
     """
     deck = _load_deck_raw(name)
     swaps.apply_action(deck, action, out, in_card, reason, reconsider)
-    _save_deck_raw(name, deck)
+    _save_deck_raw(name, deck, source="claude")
     return {"deck": name, "swaps": swaps.current_swaps(deck)}
 
 
 @mcp.tool()
 def deck_delete(name: str) -> dict:
-    """Deletes a saved deck permanently."""
-    path = _deck_path(name)
-    if path.exists():
-        path.unlink()
-        # Drop its Moxfield link too, so the id can't later be handed to a
-        # different deck that happens to reuse the filename.
-        forget_deck_link(name)
-        return {"deleted": name}
+    """
+    Deletes a saved deck. Its version history is kept, so deck_restore can
+    bring it back (see deck_history).
+    """
+    if delete_deck(name):
+        return {"deleted": name, "restorable": True}
     return {"error": f"No deck named '{name}'."}
+
+
+# ---------------------------------------------------------------------
+# Version history
+# ---------------------------------------------------------------------
+def _history_error(exc: history.HistoryError) -> dict:
+    return {"error": str(exc)}
+
+
+@mcp.tool()
+def deck_history(name: str) -> dict:
+    """
+    Lists a deck's saved versions, newest first: version number, when, who
+    wrote it (source: "web" = the GUI, "claude" = deck_save/deck_swap,
+    "import", "moxfield-sync", "restore", "rename", "checkpoint",
+    "before-history" = how it looked before history was kept), any label,
+    and card counts. Every save makes or extends a version; a burst of edits
+    from the GUI or from you within a few minutes is folded into one.
+
+    Also works for a deleted deck (deleted=True): its history is kept so it
+    can be restored. Use deck_diff to see what changed between versions.
+    """
+    try:
+        return history.list_versions(name)
+    except history.HistoryError as e:
+        return _history_error(e)
+
+
+@mcp.tool()
+def deck_diff(name: str, from_version: int, to_version: int | None = None) -> dict:
+    """
+    What changed in a deck between two versions from deck_history: cards
+    added, cut and re-counted per board, tag changes, and whether the deck
+    context, commander or built-in-paper flag changed. to_version left out
+    means the deck as it is now. "summary" is a one-line version to tell the
+    person; list the actual cards when they ask what changed.
+    """
+    try:
+        return history.diff_versions(name, from_version, to_version)
+    except history.HistoryError as e:
+        return _history_error(e)
+
+
+@mcp.tool()
+def deck_restore(name: str, version: int) -> dict:
+    """
+    Puts a deck back the way it was at `version` (from deck_history). The
+    restore is saved as a new version, so it can itself be undone, and works
+    on a deleted deck too, recreating it. Suggested swaps (including
+    rejections) and the Moxfield link stay as they are now.
+
+    This replaces the deck's current cards: show the person deck_diff from
+    the current version to `version` and get their go-ahead first, unless
+    they asked for that exact restore.
+    """
+    try:
+        return history.restore_version(name, version)
+    except history.HistoryError as e:
+        return _history_error(e)
+
+
+@mcp.tool()
+def deck_checkpoint(name: str, label: str) -> dict:
+    """
+    Names the deck's current state ("before cutting to 100", "pre-rebuild")
+    so it is kept for good -- ordinary versions are pruned after 100. Make
+    one before a large rework, or when the person asks to save where the
+    deck is now.
+    """
+    try:
+        return history.checkpoint(name, label)
+    except FileNotFoundError as e:
+        return {"error": str(e)}
 
 
 @mcp.tool()

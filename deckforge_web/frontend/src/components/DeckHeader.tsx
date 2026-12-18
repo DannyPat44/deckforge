@@ -14,6 +14,7 @@ interface Props {
   onRefresh: () => void
   onImport: () => void
   onExport: () => void
+  onHistory: () => void
 }
 
 export default function DeckHeader({
@@ -27,6 +28,7 @@ export default function DeckHeader({
   onRefresh,
   onImport,
   onExport,
+  onHistory,
 }: Props) {
   const art = artCropUrl(commander)
   const [loadedArt, setLoadedArt] = useState<string | null>(null)
@@ -77,6 +79,7 @@ export default function DeckHeader({
             <button onClick={onRefresh} disabled={refreshing}>
               {refreshing ? 'Refreshing…' : 'Refresh prices'}
             </button>
+            <button onClick={onHistory}>History</button>
             <button onClick={onImport}>Import</button>
             <button onClick={onExport} disabled={exporting}>
               {exporting ? 'Exporting…' : 'Export'}

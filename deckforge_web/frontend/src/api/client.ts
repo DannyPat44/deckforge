@@ -5,7 +5,10 @@ import type {
   Deck,
   DeckAvailability,
   DeckCard,
+  DeckDiff,
+  DeckHistory,
   DeckSummary,
+  DeckVersion,
   Friend,
   Replacement,
   SwapAction,
@@ -93,6 +96,26 @@ export function findReplacements(name: string, q: string): Promise<Replacement[]
 
 export function deleteDeck(name: string): Promise<{ deleted: string }> {
   return request(`/decks/${encodeURIComponent(name)}`, { method: 'DELETE' })
+}
+
+export function getDeckHistory(name: string): Promise<DeckHistory> {
+  return request(`/decks/${encodeURIComponent(name)}/history`)
+}
+
+export function getDeckDiff(name: string, fromVersion: number, toVersion?: number): Promise<DeckDiff> {
+  const to = toVersion === undefined ? '' : `&to_version=${toVersion}`
+  return request(`/decks/${encodeURIComponent(name)}/history/diff?from_version=${fromVersion}${to}`)
+}
+
+export function restoreDeckVersion(name: string, version: number): Promise<Deck> {
+  return request(`/decks/${encodeURIComponent(name)}/history/${version}/restore`, { method: 'POST' })
+}
+
+export function createCheckpoint(name: string, label: string): Promise<DeckVersion> {
+  return request(`/decks/${encodeURIComponent(name)}/history/checkpoint`, {
+    method: 'POST',
+    body: JSON.stringify({ label }),
+  })
 }
 
 export function refreshDeck(name: string): Promise<Deck> {

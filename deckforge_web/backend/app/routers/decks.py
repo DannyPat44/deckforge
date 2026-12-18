@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from deckforge_shared import swaps
+from deckforge_shared import history, storage, swaps
 from deckforge_shared.availability import BASIC_LAND_NAMES, STATUSES, card_sources, deck_availability
 from deckforge_shared.decklist_text import _primary_face, deck_to_arena_text, parse_decklist_text
 from deckforge_shared.game_changers import check_deck
@@ -24,13 +24,14 @@ from deckforge_shared.storage import (
     _save_deck_raw,
     carry_forward_on_import,
     deck_revision,
-    forget_deck_link,
     set_deck_moxfield_id,
 )
 
 from .. import cache
 from ..schemas import (
+    CheckpointIn,
     DeckCreateIn,
+    DeckHistoryOut,
     DeckImportCreateIn,
     DeckImportReplaceIn,
     DeckLineOut,
@@ -39,6 +40,7 @@ from ..schemas import (
     DeckOut,
     DeckSaveIn,
     DeckSummary,
+    DeckVersionOut,
     ReplacementOut,
     Swap,
     SwapActionIn,
@@ -113,7 +115,7 @@ def create_deck(payload: DeckCreateIn) -> DeckOut:
     if _deck_path(payload.name).exists():
         raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
     deck = {"name": payload.name, "main": [], "side": [], "theme": payload.theme or ""}
-    _save_deck_raw(payload.name, deck)
+    _save_deck_raw(payload.name, deck, source="web")
     return _deck_out(payload.name, deck)
 
 
@@ -168,7 +170,7 @@ def save_deck(name: str, payload: DeckSaveIn) -> DeckSummary:
         if issues:
             raise HTTPException(status_code=422, detail="\n".join(issues))
     _apply_assembled(deck, payload.assembled, existing)
-    _save_deck_raw(name, deck)
+    _save_deck_raw(name, deck, source="web")
     return DeckSummary(
         name=name,
         theme=deck["theme"],
@@ -192,7 +194,7 @@ def change_swap(name: str, payload: SwapActionIn) -> DeckOut:
         )
     except swaps.SwapError as e:
         raise HTTPException(status_code=409, detail=str(e)) from None
-    _save_deck_raw(name, deck)
+    _save_deck_raw(name, deck, source="web")
     return _deck_out(name, deck)
 
 
@@ -221,16 +223,50 @@ def find_replacements(name: str, q: str, limit: int = 20) -> list[ReplacementOut
 
 @router.delete("/decks/{name}")
 def delete_deck(name: str) -> dict:
-    path = _deck_path(name)
-    if not path.exists():
+    # The same delete the MCP deck_delete uses: drops the Moxfield link (a
+    # stale one would hand this deck's id to the next deck reusing the name)
+    # and keeps the version history so the deck can be restored.
+    if not storage.delete_deck(name):
         raise HTTPException(status_code=404, detail=f"No deck named '{name}'.")
-    path.unlink()
-    # Drop its Moxfield link too, exactly as the MCP deck_delete does. The
-    # link index is keyed by filename, so leaving a stale entry behind would
-    # hand this deck's Moxfield id to the next deck that reuses the name --
-    # and a sync would then overwrite the new deck with the old one's cards.
-    forget_deck_link(name)
     return {"deleted": name}
+
+
+# ---------------------------------------------------------------------
+# Version history -- the same history the MCP deck_history tools read
+# ---------------------------------------------------------------------
+@router.get("/decks/{name}/history", response_model=DeckHistoryOut)
+def get_history(name: str) -> DeckHistoryOut:
+    try:
+        return DeckHistoryOut.model_validate(history.list_versions(name))
+    except history.HistoryError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from None
+
+
+@router.get("/decks/{name}/history/diff")
+def get_history_diff(name: str, from_version: int, to_version: int | None = None) -> dict:
+    try:
+        return history.diff_versions(name, from_version, to_version)
+    except history.HistoryError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from None
+
+
+@router.post("/decks/{name}/history/{version}/restore", response_model=DeckOut)
+def restore_history_version(name: str, version: int) -> DeckOut:
+    try:
+        history.restore_version(name, version)
+    except history.HistoryError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from None
+    return _deck_out(name, _load_deck_raw(name))
+
+
+@router.post("/decks/{name}/history/checkpoint", response_model=DeckVersionOut)
+def create_checkpoint(name: str, payload: CheckpointIn) -> DeckVersionOut:
+    try:
+        return DeckVersionOut.model_validate(history.checkpoint(name, payload.label))
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
 
 
 @router.post("/decks/{name}/refresh", response_model=DeckOut)
@@ -250,7 +286,7 @@ def import_new_deck(payload: DeckImportCreateIn) -> DeckOut:
         raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
     parsed = parse_decklist_text(payload.text)
     deck = {"name": payload.name, "main": parsed["main"], "side": parsed["side"], "theme": ""}
-    _save_deck_raw(payload.name, deck)
+    _save_deck_raw(payload.name, deck, source="import")
     return _deck_out(payload.name, deck)
 
 
@@ -291,7 +327,7 @@ def import_new_deck_from_moxfield(payload: DeckMoxfieldImportCreateIn) -> DeckOu
         raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
     result = _moxfield_or_http_error(payload.url)
     deck = _deck_from_moxfield_result(result, payload.name)
-    _save_deck_raw(payload.name, deck)
+    _save_deck_raw(payload.name, deck, source="import")
     set_deck_moxfield_id(payload.name, result.get("moxfield_id") or _moxfield_id_from(payload.url))
     return _deck_out(payload.name, deck)
 
@@ -308,7 +344,7 @@ def import_replace_deck_from_moxfield(name: str, payload: DeckMoxfieldImportRepl
     # The same carry-forward every other import path uses: a refresh must not
     # cost the deck its theme, its assembled flag, or its per-card tags.
     carry_forward_on_import(existing, deck)
-    _save_deck_raw(name, deck)
+    _save_deck_raw(name, deck, source="import")
     set_deck_moxfield_id(name, result.get("moxfield_id") or _moxfield_id_from(payload.url))
     return _deck_out(name, deck)
 
@@ -333,7 +369,7 @@ def import_replace_deck(name: str, payload: DeckImportReplaceIn) -> DeckOut:
     # so replacing a deck's contents here quietly threw away every per-card
     # tag on it -- matched back by card name, not by list position.
     carry_forward_on_import(existing, deck)
-    _save_deck_raw(name, deck)
+    _save_deck_raw(name, deck, source="import")
     return _deck_out(name, deck)
 
 

@@ -225,7 +225,7 @@ def test_deck_get_missing_raises_with_a_usable_message(server):
 
 def test_deck_delete_removes_the_file_then_reports_absence(server, store):
     server.deck_save("A", [{"name": "Sol Ring", "qty": 1}])
-    assert server.deck_delete("A") == {"deleted": "A"}
+    assert server.deck_delete("A") == {"deleted": "A", "restorable": True}
     assert not store._deck_path("A").exists()
     assert "error" in server.deck_delete("A")
 
