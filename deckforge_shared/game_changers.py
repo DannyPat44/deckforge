@@ -11,11 +11,11 @@ import requests
 from deckforge_shared.deck_context import context_issues
 from deckforge_shared.decklist_text import _primary_face
 from deckforge_shared.scryfall_common import REQUEST_HEADERS, SCRYFALL_BASE
-from deckforge_shared.storage import DATA_DIR
+from deckforge_shared.storage import CACHE_DIR
 
 log = logging.getLogger(__name__)
 
-LIST_PATH = DATA_DIR / "game_changers.json"
+LIST_PATH = CACHE_DIR / "game_changers.json"  # a fetched list: machine-local, like the card cache
 LIST_MAX_AGE_SECONDS = 7 * 24 * 3600
 BRACKET_ALLOWANCE = {1: 0, 2: 0, 3: 3}
 NUMBERS = {"no": 0, "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}

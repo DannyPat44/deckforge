@@ -21,7 +21,6 @@ import DeckColumn from './DeckColumn'
 import TagFilter from './TagFilter'
 import ImportModal from './ImportModal'
 import HistoryModal from './HistoryModal'
-import ClaudeCommandBar from './ClaudeCommandBar'
 import DeckAnalysis from './DeckAnalysis'
 import DeckContextPanel from './DeckContextPanel'
 import { AvailabilityLegend } from './AvailabilityIcon'
@@ -169,7 +168,6 @@ export default function DeckEditorView() {
     }
   }
 
-  const reload = () => replaceWith(() => getDeck(name)).catch((e: Error) => setNotice(e.message))
 
   const handleExport = async () => {
     setExporting(true)
@@ -214,8 +212,6 @@ export default function DeckEditorView() {
       )}
 
       <DeckContextPanel value={deck.theme} issues={deck.context_issues} onSave={handleContextSave} />
-
-      <ClaudeCommandBar deckContext={deck.name} onDone={reload} />
 
       {showImport && (
         <ImportModal
