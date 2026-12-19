@@ -25,10 +25,7 @@ real deckbuilding conversation:
    identity's strengths, a known archetype in that color pair) — e.g. for
    Atraxa: "superfriends/proliferate", "counters matter", or "esper
    control with incidental proliferate." Ask which direction they want
-   rather than picking for them, unless this is a one-shot invocation with
-   no way to get a reply (a single headless GUI command), in which case
-   say which you picked and why, so it's easy to redirect on the next
-   message.
+   rather than picking for them.
 3. **Propose a tag vocabulary for this specific deck** before tagging
    anything — 4-8 short lowercase tags that reflect the chosen theme's
    actual roles (e.g. a counters deck might want `counter-payoff`,
@@ -48,10 +45,9 @@ real deckbuilding conversation:
    3, and `theme` set to the chosen direction. This way partial progress
    survives if the conversation gets interrupted.
 
-This whole flow works the same whether it's happening here in chat or
-through the web GUI's "Ask Claude" command bar — that bar keeps the same
-session across submissions, so proposing themes in one message and getting
-the person's pick in their next works exactly like a normal back-and-forth.
+The person may have the web GUI open on the same deck while you work: your
+saves show up there, and their edits in the GUI show up in your next
+`deck_get`. Read the deck again before editing it if some time has passed.
 
 ## Natural-language card search
 

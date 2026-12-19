@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .db import init_db
-from .routers import cards, command, decks, friends, symbols
+from .routers import cards, decks, friends, symbols
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -19,7 +19,6 @@ def _startup() -> None:
 
 app.include_router(decks.router, prefix="/api")
 app.include_router(cards.router, prefix="/api")
-app.include_router(command.router, prefix="/api")
 app.include_router(symbols.router, prefix="/api")
 app.include_router(friends.router, prefix="/api")
 

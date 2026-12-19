@@ -10,7 +10,6 @@ import {
   listFriends,
 } from '../api/client'
 import ImportModal from './ImportModal'
-import ClaudeCommandBar from './ClaudeCommandBar'
 import { summarizeContext } from '../lib/deckContext'
 
 export default function DeckListView() {
@@ -19,9 +18,6 @@ export default function DeckListView() {
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [showImport, setShowImport] = useState(false)
-  const [commanderName, setCommanderName] = useState('')
-  const [ideationPrompt, setIdeationPrompt] = useState<string | null>(null)
-  const [ideationKey, setIdeationKey] = useState(0)
   const navigate = useNavigate()
 
   const load = () => {
@@ -49,16 +45,9 @@ export default function DeckListView() {
   }
 
   const handleDelete = async (name: string) => {
-    if (!confirm(`Delete deck "${name}"? This can't be undone.`)) return
+    if (!confirm(`Delete deck "${name}"? Its history is kept, so Claude can restore it later.`)) return
     await deleteDeck(name)
     load()
-  }
-
-  const handleStartIdeation = () => {
-    if (!commanderName.trim()) return
-    setIdeationPrompt(`Help me build a Commander deck around ${commanderName.trim()}.`)
-    setIdeationKey((k) => k + 1)
-    setCommanderName('')
   }
 
   return (
@@ -86,26 +75,6 @@ export default function DeckListView() {
         <button onClick={handleCreate}>New Deck</button>
         <button onClick={() => setShowImport(true)}>Import Deck</button>
       </div>
-
-      <div className="commander-starter">
-        <input
-          value={commanderName}
-          onChange={(e) => setCommanderName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleStartIdeation()}
-          placeholder="Commander name — e.g. Atraxa, Praetors' Voice"
-        />
-        <button onClick={handleStartIdeation} disabled={!commanderName.trim()}>
-          Build a Commander Deck
-        </button>
-      </div>
-
-      <ClaudeCommandBar
-        key={ideationKey}
-        onDone={load}
-        placeholder='Ask Claude — e.g. "build me a mono-red aggro deck"'
-        initialPrompt={ideationPrompt ?? undefined}
-        autoRun={!!ideationPrompt}
-      />
 
       {showImport && (
         <ImportModal

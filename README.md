@@ -21,7 +21,7 @@ deckforge/
 │   └── decklist_text.py
 ├── deckforge_web/
 │   ├── backend/             # FastAPI app: deck CRUD, Scryfall cache, and
-│   │   └── app/             # the /api/command bridge to headless Claude
+│   │   └── app/             # (the GUI's REST API)
 │   └── frontend/            # React (Vite) deck editor UI
 ├── skills/
 │   └── deckforge/
@@ -34,6 +34,31 @@ nothing leaves your machine except calls to Scryfall's and Moxfield's public
 APIs. The web GUI additionally caches card metadata and images in
 `~/.deckforge/cache.db` and `~/.deckforge/images/` so repeat views don't
 re-hit Scryfall.
+
+### Keeping your decks safe and on several machines
+
+Set `DECKFORGE_HOME` to keep the deck data in a folder that a sync service
+backs up — iCloud Drive, Dropbox, OneDrive — and point every machine at it:
+
+```bash
+export DECKFORGE_HOME="$HOME/Library/Mobile Documents/com~apple~CloudDocs/DeckForge"
+```
+
+Both halves have to see it: put it in the `env` of the MCP server's Claude
+config (below) and in the shell that starts the GUI. Decks, collections,
+orders, wishlists and version history move there; the Scryfall cache, the
+Game Changers list and card images stay in `~/.deckforge` on each machine,
+because sync services can corrupt a SQLite file and the images rebuild
+themselves.
+
+To move existing data, quit Claude and the GUI, then copy everything in
+`~/.deckforge` except `cache.db`, `images/` and `game_changers.json` into
+the new folder.
+
+Edit from one machine at a time: two machines saving the same deck within
+seconds of each other means one save wins (the other is still in the deck's
+version history), and a sync service may leave a "conflicted copy" file
+that shows up as an extra deck.
 
 ## 1. Install the MCP server
 
@@ -66,6 +91,10 @@ claude mcp add deckforge -- /absolute/path/to/deckforge_mcp/venv/bin/python3 /ab
 }
 ```
 
+If you use `DECKFORGE_HOME`, add `"env": {"DECKFORGE_HOME": "/path/to/folder"}`
+next to `"args"` (or pass `-e DECKFORGE_HOME=/path/to/folder` to
+`claude mcp add`). The GUI that Claude opens with `open_web_gui` inherits it.
+
 Restart Claude Desktop after editing.
 
 ## 3. Install the skill
@@ -88,9 +117,9 @@ https://docs.claude.com if the above location doesn't apply to your setup.
 The GUI gives you a visual deck editor: type-grouped card lists, mana curve
 and color charts, drag-free qty/tag editing, decklist paste-import/export,
 a "Built in paper" toggle per deck (see *Decks you have already built*
-below), and a command bar that runs real Claude turns (with the deckforge
-tools) against the deck you're viewing. The command bar keeps a scrolling
-history and shows card images for whatever Claude actually discussed.
+below), and a version history per deck. Use it side by side with Claude:
+edits either of you makes show up for the other, since both read and write
+the same data.
 
 ```bash
 # Backend
@@ -137,13 +166,6 @@ Once both are loaded, in a fresh conversation try:
 - "Mark Nelly Borca as built in paper"
 - "Export my Nelly Borca deck so I can paste it into Moxfield"
 - "Open the deckforge GUI"
-
-In the GUI itself, the "Ask Claude" command bar accepts free-text
-instructions ("add 4 Lightning Bolt to mainboard", "find cheap red removal")
-— it runs a real headless Claude turn scoped to just the deckforge tools, so
-it costs a small amount of usage and takes a few seconds per command (shown
-under the result). Use the plain search bars for instant, free, literal
-name lookups; use the command bar when you want reasoning.
 
 ## Buying the rest on TCGPlayer
 

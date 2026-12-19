@@ -43,6 +43,9 @@ REAL_DATA_DIR = REAL_HOME / ".deckforge"
 ISOLATED_HOME = Path(tempfile.mkdtemp(prefix="deckforge-tests-home-")).resolve()
 os.environ["HOME"] = str(ISOLATED_HOME)
 os.environ.pop("USERPROFILE", None)  # Windows' spelling of the same thing
+# A machine set up to keep its decks in a synced folder would otherwise send
+# every test's writes straight into the real, synced deck box.
+os.environ.pop("DECKFORGE_HOME", None)
 
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "deckforge_web" / "backend"))

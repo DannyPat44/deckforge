@@ -113,17 +113,6 @@ export interface CurveStats {
   odds: (LandOdds & { label: string })[]
 }
 
-export interface ClaudeCommandStatus {
-  status: 'running' | 'done' | 'cancelled'
-  elapsed_seconds?: number | null
-  result?: string | null
-  cards_mentioned?: string[]
-  session_id?: string | null
-  cost_usd?: number | null
-  duration_ms?: number | null
-  is_error: boolean
-}
-
 export interface Friend {
   key: string
   name: string
