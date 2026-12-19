@@ -1,4 +1,4 @@
-mcp>=1.2.0
+mcp>=1.2.0,<2  # 2.x renamed FastMCP; server.py is written against 1.x
 requests>=2.31.0
 
 # Test suite (see tests/run.sh).

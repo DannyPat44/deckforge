@@ -226,6 +226,28 @@ editor's Considering panel, without touching the mainboard. Read `swaps` from
 reasons given. Record the person's answer with `keep` or `reject`. Use `make`,
 which changes the mainboard, only when they explicitly ask for that swap.
 
+## Version history
+
+Every deck write is kept as a version, whoever made it (you, the web GUI, an
+import or a Moxfield sync), so nothing a save replaces is lost.
+
+- "What changed?" / "what did you do to my deck?" → `deck_history`, then
+  `deck_diff(name, from_version)` (leave `to_version` out for the deck as it
+  is now). Lead with `summary`; list the cards when asked.
+- "Undo that" / "put it back how it was" → find the version in
+  `deck_history`, show the person `deck_diff` from the current version to it,
+  and `deck_restore` once they agree. A restore is itself a new version, so
+  it can be undone the same way. Swaps (including rejections) and the
+  Moxfield link are not rolled back.
+- Before a big rework (rebuilding, cutting 20 cards, a full retag), make a
+  `deck_checkpoint` with a short label, and say you did. Checkpoints are
+  never pruned; ordinary versions are, after 100.
+- A deleted deck keeps its history: `deck_history` on its name returns it
+  with `deleted: true`, and `deck_restore` brings it back.
+
+Edits from the same writer a few minutes apart are folded into one version
+(`edits` counts them), so don't expect one version per `deck_save` call.
+
 ## Deck context
 
 A deck's `theme` field is its deck context: short notes for whoever works on

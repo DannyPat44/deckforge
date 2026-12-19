@@ -15,10 +15,12 @@ import {
   importReplaceDeck,
   importReplaceDeckFromMoxfield,
   refreshDeck,
+  restoreDeckVersion,
 } from '../api/client'
 import DeckColumn from './DeckColumn'
 import TagFilter from './TagFilter'
 import ImportModal from './ImportModal'
+import HistoryModal from './HistoryModal'
 import ClaudeCommandBar from './ClaudeCommandBar'
 import DeckAnalysis from './DeckAnalysis'
 import DeckContextPanel from './DeckContextPanel'
@@ -35,6 +37,7 @@ export default function DeckEditorView() {
   const [refreshing, setRefreshing] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [showImport, setShowImport] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
   const [savingAssembled, setSavingAssembled] = useState(false)
   const [sortMode, setSortMode] = usePersistedChoice<SortMode>('deckforge.sortMode', SORT_MODES, 'name')
   const [groupMode, setGroupMode] = usePersistedChoice<GroupMode>('deckforge.groupMode', GROUP_MODES, 'type')
@@ -198,6 +201,7 @@ export default function DeckEditorView() {
         onRefresh={handleRefresh}
         onImport={() => setShowImport(true)}
         onExport={handleExport}
+        onHistory={() => setShowHistory(true)}
       />
 
       {notice && (
@@ -223,6 +227,15 @@ export default function DeckEditorView() {
               url ? importReplaceDeckFromMoxfield(name, url) : importReplaceDeck(name, text!),
             )
           }
+        />
+      )}
+
+      {showHistory && (
+        <HistoryModal
+          name={name}
+          onBeforeOpen={() => replaceWith(() => getDeck(name))}
+          onRestore={(version) => replaceWith(() => restoreDeckVersion(name, version))}
+          onClose={() => setShowHistory(false)}
         />
       )}
 

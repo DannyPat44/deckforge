@@ -241,6 +241,33 @@ Batches live in `~/.deckforge/orders/<batch>.json`. `order_list` shows them
 and `order_delete` removes one once it's done. DeckForge only ever reads
 text you give it and never contacts TCGplayer.
 
+## Version history
+
+Every change to a deck is kept. Each save, from the GUI, from Claude, from an
+import or a Moxfield sync, becomes a version under
+`~/.deckforge/history/<deck>/`, so a bad retag or an import that went wrong
+can always be undone.
+
+- **In the GUI**, the deck page's **History** button lists the versions,
+  shows what restoring one would change (cards added, cut and re-counted),
+  and restores it. You can also name the current version as a checkpoint.
+- **Through Claude**: "what changed in Nelly Borca since yesterday?",
+  "undo what you just did", "save a checkpoint before we rebuild".
+  The tools are `deck_history`, `deck_diff`, `deck_restore` and
+  `deck_checkpoint`.
+
+Edits from one writer close together (autosaves a few seconds apart, or
+several Claude saves in one task) fold into one version until there's a
+10-minute pause, capped at an hour, so the list stays readable. Imports,
+syncs and restores always get a version of their own. A restore is saved as
+a new version, so it can be undone too. It doesn't roll back suggested
+swaps or the Moxfield link.
+
+The newest 100 versions of each deck are kept, plus every named checkpoint.
+Deleting a deck keeps its history aside, so it can be restored by name; a
+new deck reusing the name starts a fresh history. A deck saved before this
+feature existed gets its old state recorded on its first edit.
+
 ## Multiple collections
 
 Collections are stored by name under `~/.deckforge/collections/` — yours is
@@ -311,8 +338,8 @@ deckforge_web/backend/venv/bin/python3 -m pip install -r deckforge_web/backend/r
 
 247 tests over the Python side: CSV collection import, decklist text parsing,
 deck save/tag round-trips, the Moxfield deck and collection importers,
-Scryfall lookups, purchase lists and purchase planning, order tracking, token lists, and the web
-backend's deck routes. Each of the nine bugs fixed so far has a regression
+Scryfall lookups, purchase lists and purchase planning, order tracking, token lists, deck
+version history, and the web backend's deck routes. Each of the nine bugs fixed so far has a regression
 test named after the commit that fixed it.
 
 Two things are guaranteed by `tests/conftest.py` rather than left to each

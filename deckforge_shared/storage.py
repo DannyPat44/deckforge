@@ -9,7 +9,9 @@ and, for a deck being re-imported over, on what a re-import KEEPS.
 import hashlib
 import json
 import re
+import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from deckforge_shared.decklist_text import _primary_face
@@ -41,10 +43,18 @@ def deck_revision(name: str) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.exists() else None
 
 
-def _save_deck_raw(name: str, deck: dict) -> None:
+def _save_deck_raw(
+    name: str, deck: dict, source: str = "unknown", label: str | None = None, restored_from: int | None = None
+) -> None:
     """
     Writes a deck. "swaps" is kept from the saved copy unless the deck brings
     its own, so imports and card edits that don't know about it can't drop it.
+
+    Every write is also recorded in the deck's version history (see
+    "Version history" below). `source` says who wrote it ("web", "claude",
+    "import", ...): consecutive writes from the same interactive writer are
+    folded into one version, so the editor's autosave doesn't bury the
+    history under one version per keystroke.
     """
     deck.setdefault("name", name)
     if "swaps" not in deck and _deck_path(name).exists():
@@ -57,7 +67,13 @@ def _save_deck_raw(name: str, deck: dict) -> None:
         for card in deck.get(board) or []:
             if "tags" in card:
                 card["tags"] = _normalize_tags(card["tags"])
-    _deck_path(name).write_text(json.dumps(deck, indent=2))
+    path = _deck_path(name)
+    if path.exists() and not _version_files(name):
+        # A deck saved before history existed: keep what it was before this
+        # write changes it, so the very first edit can still be undone.
+        _record_version(name, json.loads(path.read_text()), "before-history")
+    path.write_text(json.dumps(deck, indent=2))
+    _record_version(name, deck, source, label, restored_from)
 
 
 def _normalize_tags(tags: list | None) -> list[str]:
@@ -366,7 +382,8 @@ def rename_deck(old_name: str, new_name: str) -> dict:
     new_path = _deck_path(new_name)
     deck = _load_deck_raw(old_name)
     deck["name"] = new_name
-    _save_deck_raw(new_name, deck)
+    _move_history(old_name, new_name)
+    _save_deck_raw(new_name, deck, source="rename")
 
     same_file = False
     if old_path.exists() and new_path.exists():
@@ -405,3 +422,242 @@ def rename_deck(old_name: str, new_name: str) -> dict:
         "removed_old_file": removed_old_file,
         "same_file": same_file,
     }
+
+
+def delete_deck(name: str) -> bool:
+    """
+    Deletes a saved deck and its Moxfield link. Its version history is kept,
+    set aside under a "deleted" name, so the deck can be brought back with
+    history.restore_version. False if there was no such deck.
+    """
+    path = _deck_path(name)
+    if not path.exists():
+        return False
+    # Make sure the deck as it is right now is the newest version on record,
+    # whatever wrote it, so restoring after a delete gets exactly this back.
+    _record_version(name, json.loads(path.read_text()), "before-delete")
+    path.unlink()
+    # Drop its Moxfield link too, so the id can't later be handed to a
+    # different deck that happens to reuse the filename -- and a sync would
+    # then overwrite the new deck with the old one's cards.
+    forget_deck_link(name)
+    _archive_history(name)
+    return True
+
+
+# ---------------------------------------------------------------------
+# Version history
+# ---------------------------------------------------------------------
+# Every deck write lands in ~/.deckforge/history/<deck file stem>/ as one
+# numbered JSON file: {"version", "saved_at", "started_at", "source",
+# "label", "edits", "deck"}, plus "restored_from" on a restore. The newest
+# version is always the deck as it is on disk, so "what changed since v12"
+# is a comparison between files.
+#
+# Writes from an interactive writer ("web" autosave, "claude" edits) that
+# follow one another closely are folded into the newest version instead of
+# each getting their own: the state BEFORE a burst of edits is always the
+# previous version, so nothing that would be worth going back to is lost.
+# Imports, syncs, restores and renames always start a new version, because
+# each of those replaces the deck wholesale.
+#
+# Labelled versions (checkpoints) are kept forever; beyond MAX_VERSIONS the
+# oldest unlabelled ones are pruned. Version numbers are never reused.
+#
+# When a deck is deleted its history directory is renamed
+# "<stem>@deleted-<timestamp>", so a new deck reusing the name starts a
+# clean history and the old one can still be restored.
+HISTORY_DIR = DATA_DIR / "history"
+MAX_VERSIONS = 100
+COALESCE_SOURCES = frozenset({"web", "claude"})
+COALESCE_IDLE_SECONDS = 10 * 60  # a pause this long starts a new version
+COALESCE_MAX_SECONDS = 60 * 60  # and no version absorbs edits for longer
+DELETED_MARK = "@deleted-"
+
+
+def _now() -> float:
+    return time.time()
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
+
+
+def _ts(iso: str) -> float:
+    try:
+        return datetime.fromisoformat(iso).timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _history_dir(name: str) -> Path:
+    return HISTORY_DIR / _deck_key(name)
+
+
+def _version_files(name: str, directory: Path | None = None) -> list[Path]:
+    """A deck's version files, oldest first."""
+    directory = directory or _history_dir(name)
+    if not directory.is_dir():
+        return []
+    return sorted(
+        (p for p in directory.glob("*.json") if p.stem.isdigit()),
+        key=lambda p: int(p.stem),
+    )
+
+
+def _read_version(path: Path) -> dict | None:
+    try:
+        entry = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return entry if isinstance(entry, dict) and isinstance(entry.get("deck"), dict) else None
+
+
+def _write_version(directory: Path, entry: dict) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{entry['version']:06d}.json"
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(entry, indent=2))
+    tmp.replace(path)
+
+
+def _same_contents(a: dict, b: dict) -> bool:
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def _record_version(
+    name: str, deck: dict, source: str, label: str | None = None, restored_from: int | None = None
+) -> dict | None:
+    """
+    Records `deck` as the newest version of `name`. Returns the version
+    entry written, or None when the deck is unchanged since the newest
+    version (a no-op save, or a label on a deck that already has one).
+    """
+    directory = _history_dir(name)
+    files = _version_files(name)
+    latest = _read_version(files[-1]) if files else None
+    now = _now()
+    label = (label or "").strip() or None
+
+    if latest is not None and _same_contents(latest["deck"], deck):
+        if label and not latest.get("label"):
+            latest["label"] = label
+            _write_version(directory, latest)
+            return latest
+        if not label:
+            return None
+
+    if (
+        latest is not None
+        and label is None
+        and not latest.get("label")
+        and source in COALESCE_SOURCES
+        and latest.get("source") == source
+        and now - _ts(latest.get("saved_at", "")) < COALESCE_IDLE_SECONDS
+        and now - _ts(latest.get("started_at", "")) < COALESCE_MAX_SECONDS
+    ):
+        latest["deck"] = deck
+        latest["saved_at"] = _iso(now)
+        latest["edits"] = int(latest.get("edits") or 1) + 1
+        _write_version(directory, latest)
+        return latest
+
+    number = int(files[-1].stem) + 1 if files else 1
+    entry = {
+        "version": number,
+        "saved_at": _iso(now),
+        "started_at": _iso(now),
+        "source": source,
+        "label": label,
+        "edits": 1,
+        "deck": deck,
+    }
+    if restored_from is not None:
+        entry["restored_from"] = restored_from
+    _write_version(directory, entry)
+    _prune_versions(name)
+    return entry
+
+
+def _prune_versions(name: str) -> None:
+    files = _version_files(name)
+    unlabelled = [p for p in files[:-1] if not (_read_version(p) or {}).get("label")]
+    # files[:-1]: the newest version is the deck itself and is never pruned.
+    excess = len(unlabelled) - (MAX_VERSIONS - 1)
+    for path in unlabelled[: max(excess, 0)]:
+        path.unlink(missing_ok=True)
+
+
+def deck_versions(name: str, directory: Path | None = None) -> list[dict]:
+    """Every recorded version of a deck, oldest first, with its contents."""
+    out = []
+    for path in _version_files(name, directory):
+        entry = _read_version(path)
+        if entry is not None:
+            out.append(entry)
+    return out
+
+
+def deleted_history_dirs(name: str) -> list[Path]:
+    """History directories set aside by deleting decks of this name, newest first."""
+    if not HISTORY_DIR.is_dir():
+        return []
+    prefix = _deck_key(name) + DELETED_MARK
+    return sorted(
+        (p for p in HISTORY_DIR.iterdir() if p.is_dir() and p.name.startswith(prefix)),
+        key=lambda p: p.name,
+        reverse=True,
+    )
+
+
+def label_current_version(name: str, label: str) -> dict:
+    """Names the deck's current state so it is never pruned (a checkpoint)."""
+    label = (label or "").strip()
+    if not label:
+        raise ValueError("A checkpoint needs a label.")
+    deck = _load_deck_raw(name)
+    if not _version_files(name):
+        _record_version(name, deck, "before-history")
+    # Labels the newest version when it IS this deck and has no label yet;
+    # otherwise adds a new version, so an earlier label is never overwritten.
+    entry = _record_version(name, deck, "checkpoint", label)
+    assert entry is not None  # a labelled record always writes
+    return entry
+
+
+def _move_history(old_name: str, new_name: str) -> None:
+    """Carries a deck's history to its new name (rename_deck)."""
+    old_dir, new_dir = _history_dir(old_name), _history_dir(new_name)
+    if old_dir.name == new_dir.name or not old_dir.is_dir():
+        return
+    if new_dir.is_dir():
+        try:
+            same = old_dir.samefile(new_dir)
+        except OSError:
+            same = False
+        if not same:
+            # Some other deck's history sits there: set it aside, don't merge.
+            _archive_history(new_name)
+    # Via a temporary name, so a case-only rename on a case-insensitive
+    # filesystem really changes the directory's spelling.
+    staging = old_dir.with_name(old_dir.name + ".renaming")
+    old_dir.rename(staging)
+    staging.rename(new_dir)
+
+
+def _archive_history(name: str) -> Path | None:
+    directory = _history_dir(name)
+    if not directory.is_dir():
+        return None
+    stamp = datetime.fromtimestamp(_now(), timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    target = directory.with_name(directory.name + DELETED_MARK + stamp)
+    directory.rename(target)
+    return target
+
+
+def revive_history(name: str, archived: Path) -> None:
+    """Moves a deleted deck's history back into place before it is restored."""
+    directory = _history_dir(name)
+    if directory.is_dir():
+        _archive_history(name)
+    archived.rename(directory)
