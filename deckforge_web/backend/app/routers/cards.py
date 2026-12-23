@@ -11,8 +11,8 @@ router = APIRouter()
 
 
 @router.get("/cards/search")
-def search_cards(q: str, limit: int = 20) -> dict:
-    cards = cache.search_cards(q, limit=limit)
+def search_cards(q: str, limit: int = 20, commanders: bool = False) -> dict:
+    cards = cache.search_cards(q, limit=limit, scryfall_filter="is:commander" if commanders else "")
     return {"query": q, "count": len(cards), "cards": cards}
 
 

@@ -80,6 +80,12 @@ export interface DeckSummary {
   assembled: boolean
   context_issues: string[]
   revision: string | null
+  commanders: string[]
+  commander_scryfall_id: string | null
+  color_identity: string[]
+  open_swaps: number
+  updated_at: string | null
+  bracket: number | null
 }
 
 export type BoardName = 'main' | 'side'

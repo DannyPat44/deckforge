@@ -56,14 +56,20 @@ def game_changers() -> frozenset[str] | None:
         return None
 
 
+def stated_bracket(text: str) -> int | None:
+    """The bracket a deck context says the deck is built for, if it says one."""
+    match = _BRACKET.search(text)
+    return int(match[1]) if match else None
+
+
 def check_deck(deck: dict) -> list[str]:
     """Everything wrong with a deck's context, in plain language. Empty means fine."""
     text = deck.get("theme") or ""
     issues = context_issues(text, deck)
 
     claim = _CLAIM.search(text)
-    bracket = _BRACKET.search(text)
-    allowed = BRACKET_ALLOWANCE.get(int(bracket[1])) if bracket else None
+    bracket = stated_bracket(text)
+    allowed = BRACKET_ALLOWANCE.get(bracket) if bracket else None
     if claim is None and allowed is None:
         return issues
     known = game_changers()
@@ -77,5 +83,5 @@ def check_deck(deck: dict) -> list[str]:
         if NUMBERS.get(said, int(said) if said.isdigit() else None) != len(found):
             issues.append(f'It says "{claim[0]}", but the mainboard has {actual}.')
     if allowed is not None and bracket and len(found) > allowed:
-        issues.append(f"Bracket {bracket[1]} allows {allowed} Game Changers, but the mainboard has {actual}.")
+        issues.append(f"Bracket {bracket} allows {allowed} Game Changers, but the mainboard has {actual}.")
     return issues

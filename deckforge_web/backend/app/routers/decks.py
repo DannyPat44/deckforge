@@ -1,4 +1,5 @@
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -8,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from deckforge_shared import history, storage, swaps
 from deckforge_shared.availability import BASIC_LAND_NAMES, STATUSES, card_sources, deck_availability
 from deckforge_shared.decklist_text import _primary_face, deck_to_arena_text, parse_decklist_text
-from deckforge_shared.game_changers import check_deck
+from deckforge_shared.game_changers import check_deck, stated_bracket
 from deckforge_shared.mana_curve import curve_stats
 from deckforge_shared.moxfield import (
     _deck_from_moxfield_result,
@@ -26,6 +27,7 @@ from deckforge_shared.storage import (
     deck_revision,
     set_deck_moxfield_id,
 )
+from deckforge_shared.tokens import COLOR_ORDER
 
 from .. import cache
 from ..schemas import (
@@ -95,9 +97,16 @@ def _deck_out(name: str, deck: dict) -> DeckOut:
 
 @router.get("/decks", response_model=list[DeckSummary])
 def list_decks() -> list[DeckSummary]:
+    paths = sorted(DECKS_DIR.glob("*.json"))
+    decks = [(path, _load_deck_raw(path.stem)) for path in paths]
+    commanders = {path: _commanders(d) for path, d in decks}
+    every_commander = list(dict.fromkeys(name for names in commanders.values() for name in names))
+    cards = cache.get_cards_bulk(every_commander) if every_commander else {}
+
     out = []
-    for path in sorted(DECKS_DIR.glob("*.json")):
-        d = _load_deck_raw(path.stem)
+    for path, d in decks:
+        leaders = [card for name in commanders[path] if (card := cards.get(cache._name_key(name)))]
+        identity = {color for card in leaders for color in card.get("color_identity") or []}
         out.append(
             DeckSummary(
                 name=d.get("name", path.stem),
@@ -105,9 +114,21 @@ def list_decks() -> list[DeckSummary]:
                 main_count=sum(c["qty"] for c in d.get("main", [])),
                 side_count=sum(c["qty"] for c in d.get("side", [])),
                 assembled=bool(d.get("assembled")),
+                context_issues=check_deck(d),
+                bracket=stated_bracket(d.get("theme") or ""),
+                commanders=commanders[path],
+                commander_scryfall_id=leaders[0].get("scryfall_id") if leaders else None,
+                color_identity=[c for c in COLOR_ORDER if c in identity],
+                open_swaps=sum(1 for s in d.get("swaps") or [] if s.get("status") == swaps.PROPOSED),
+                updated_at=datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(timespec="milliseconds"),
             )
         )
     return out
+
+
+def _commanders(deck: dict) -> list[str]:
+    commander = deck.get("commander") or []
+    return [commander] if isinstance(commander, str) else list(commander)
 
 
 @router.post("/decks", response_model=DeckOut, status_code=201)
@@ -115,6 +136,9 @@ def create_deck(payload: DeckCreateIn) -> DeckOut:
     if _deck_path(payload.name).exists():
         raise HTTPException(status_code=409, detail=f"Deck '{payload.name}' already exists.")
     deck = {"name": payload.name, "main": [], "side": [], "theme": payload.theme or ""}
+    if payload.commander:
+        deck["commander"] = payload.commander
+        deck["main"] = [{"name": payload.commander, "qty": 1, "tags": []}]
     _save_deck_raw(payload.name, deck, source="web")
     return _deck_out(payload.name, deck)
 
@@ -205,8 +229,7 @@ def find_replacements(name: str, q: str, limit: int = 20) -> list[ReplacementOut
         deck = _load_deck_raw(name)
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail=f"No deck named '{name}'.") from None
-    commander = deck.get("commander") or []
-    leaders = cache.get_cards_bulk([commander] if isinstance(commander, str) else commander).values()
+    leaders = cache.get_cards_bulk(_commanders(deck)).values()
     identity = {color for card in leaders for color in card.get("color_identity") or []}
     in_main = {_card_key(c["name"]) for c in deck.get("main", [])} - BASIC_LAND_NAMES
 

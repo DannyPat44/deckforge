@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><title>DeckForge</title><rect width="100" height="100" rx="22" fill="#F1E6D2"/>
+<path fill="#3B2414" d="M12 62H68C79 62 87 60 93 55C90 66 81 72 68 72H61C57 72 55 74 55 78V81H63A3 3 0 0 1 66 84V89H28V84A3 3 0 0 1 31 81H39V78C39 74 37 72 33 72H19C14 72 12 69 12 65Z"/>
+<rect x="20" y="56.5" width="36" height="5.5" rx="1.6" fill="#B7793A"/>
+<rect x="22" y="51" width="36" height="5.5" rx="1.6" fill="#E0B05C"/>
+<rect x="19" y="45.5" width="36" height="5.5" rx="1.6" fill="#1E3A6E"/>
+<g transform="translate(44 33.5) rotate(-16)">
+<path fill="#9A6230" d="M6 -2.4L40 -3.4Q44 -3.4 44 0Q44 3.4 40 3.4L6 2.4Z"/>
+<path fill="#3B2414" d="M-7 11H7V3L5 -6L1.5 -11H-1.5L-5 -6L-7 3Z"/>
+<rect x="-7" y="7.5" width="14" height="3.5" fill="#5A3A22"/>
+</g>
+<g stroke="#F26B1D" stroke-width="2.6" stroke-linecap="round"><path d="M31 41l-8-4"/><path d="M34 37l-4-8"/><path d="M30 42.5l-9-1.5"/></g>
+<circle cx="25" cy="31" r="1.6" fill="#F26B1D"/></svg>
