@@ -52,8 +52,23 @@ Each phase leaves the app working.
 6. **Game companion**: per-deck game log and win rate, then live game
    tracking (life totals, commander damage, turn order) designed for a
    phone first.
+7. **Play and simulation**: playtest a deck without sleeving it up, on top
+   of [Forge](https://github.com/Card-Forge/forge), an open-source Java
+   rules engine with AI opponents (Moxgate, a browser MTG simulator, is
+   built on it). In order: goldfish draws and opening hands, then games
+   against Forge's AI, then many headless AI games per deck to estimate win
+   rate and how often the deck's combos and wincons come together. Results
+   feed the deck context, the game companion's win rates, and swap
+   proposals ("this cut lost N% of simulated games").
 
 ## Open questions
+
+- **How to use Forge.** Forge is GPLv3 and this repository has no license
+  yet. Running Forge as a separate process (export a deck, launch a headless
+  match, read the result) keeps the codebases apart; linking or bundling
+  its code would bring DeckForge under GPLv3. Leaning: a separate process,
+  and pick this repository's license before starting. Forge also needs Java
+  17 or later wherever simulations run.
 
 - **Backend language.** Amplify runs server code on Node.js only. Either
   keep the Python backend on another AWS service (Lambda or App Runner) next
