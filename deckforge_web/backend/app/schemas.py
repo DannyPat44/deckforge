@@ -155,21 +155,3 @@ class DeckMoxfieldImportReplaceIn(BaseModel):
     url: str
 
 
-class ClaudeCommandIn(BaseModel):
-    prompt: str
-    session_id: str | None = None
-
-
-class ClaudeCommandStartOut(BaseModel):
-    job_id: str
-
-
-class ClaudeCommandStatusOut(BaseModel):
-    status: str  # "running" | "done" | "cancelled"
-    elapsed_seconds: float | None = None
-    result: str | None = None
-    cards_mentioned: list[str] = []
-    session_id: str | None = None
-    cost_usd: float | None = None
-    duration_ms: int | None = None
-    is_error: bool = False

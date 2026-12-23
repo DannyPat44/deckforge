@@ -52,8 +52,8 @@ from deckforge_shared.moxfield import (
 )
 from deckforge_shared.scryfall_common import REQUEST_HEADERS, SCRYFALL_BASE, _simplify_card
 from deckforge_shared.storage import (
+    CACHE_DIR,
     COLLECTIONS_DIR,
-    DATA_DIR,
     DECKS_DIR,
     DEFAULT_COLLECTION,
     _collection_key,
@@ -2441,7 +2441,7 @@ WEB_BACKEND_VENV_PYTHON = WEB_BACKEND_DIR / "venv" / "bin" / "python3"
 WEB_GUI_HOST = "127.0.0.1"
 WEB_GUI_PORT = 8420
 WEB_GUI_URL = f"http://{WEB_GUI_HOST}:{WEB_GUI_PORT}"
-WEB_GUI_LOG = DATA_DIR / "web_gui.log"
+WEB_GUI_LOG = CACHE_DIR / "web_gui.log"  # machine-local, not synced data
 
 
 def _web_gui_healthy() -> bool:

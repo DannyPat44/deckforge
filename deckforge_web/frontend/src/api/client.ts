@@ -1,6 +1,5 @@
 import type {
   Card,
-  ClaudeCommandStatus,
   CurveStats,
   Deck,
   DeckAvailability,
@@ -184,21 +183,6 @@ export async function exportDeckAndOpenMoxfield(name: string): Promise<void> {
 export async function getManaSymbols(): Promise<Record<string, string>> {
   const data = await request<{ symbols: Record<string, string> }>('/mana-symbols')
   return data.symbols
-}
-
-export function startClaudeCommand(prompt: string, sessionId?: string): Promise<{ job_id: string }> {
-  return request('/command', {
-    method: 'POST',
-    body: JSON.stringify({ prompt, session_id: sessionId }),
-  })
-}
-
-export function getClaudeCommandStatus(jobId: string): Promise<ClaudeCommandStatus> {
-  return request(`/command/${jobId}`)
-}
-
-export function cancelClaudeCommand(jobId: string): Promise<{ cancelled: boolean }> {
-  return request(`/command/${jobId}`, { method: 'DELETE' })
 }
 
 export function listFriends(): Promise<Friend[]> {

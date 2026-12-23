@@ -1,6 +1,7 @@
 """
 SQLite cache for Scryfall card metadata + local image paths.
-Colocated with the existing deck/collection JSON stores under ~/.deckforge.
+Kept in ~/.deckforge on this machine even when DECKFORGE_HOME moves the deck
+data elsewhere: see storage.CACHE_DIR.
 """
 
 import sqlite3
@@ -8,10 +9,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from deckforge_shared.storage import DATA_DIR
+from deckforge_shared.storage import CACHE_DIR
 
-CACHE_DB_PATH = DATA_DIR / "cache.db"
-IMAGES_DIR = DATA_DIR / "images"
+CACHE_DB_PATH = CACHE_DIR / "cache.db"
+IMAGES_DIR = CACHE_DIR / "images"
 IMAGES_DIR.mkdir(parents=True, exist_ok=True)
 SYMBOLS_DIR = IMAGES_DIR / "symbols"
 SYMBOLS_DIR.mkdir(parents=True, exist_ok=True)

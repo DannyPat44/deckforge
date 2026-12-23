@@ -8,6 +8,7 @@ and, for a deck being re-imported over, on what a re-import KEEPS.
 
 import hashlib
 import json
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -16,7 +17,16 @@ from pathlib import Path
 
 from deckforge_shared.decklist_text import _primary_face
 
-DATA_DIR = Path.home() / ".deckforge"
+# Decks, collections, orders, wishlists and version history live in
+# DATA_DIR. Set DECKFORGE_HOME to put them somewhere else -- a folder that a
+# sync service backs up and shares between machines, say -- so the decks
+# survive a lost laptop and look the same on every computer.
+#
+# CACHE_DIR always stays on this machine: the Scryfall cache is a SQLite
+# file (sync services corrupt SQLite by copying it mid-write) plus a large,
+# rebuildable image folder that isn't worth syncing.
+CACHE_DIR = Path.home() / ".deckforge"
+DATA_DIR = Path(os.environ["DECKFORGE_HOME"]).expanduser() if os.environ.get("DECKFORGE_HOME") else CACHE_DIR
 DECKS_DIR = DATA_DIR / "decks"
 COLLECTIONS_DIR = DATA_DIR / "collections"
 DEFAULT_COLLECTION = "default"
