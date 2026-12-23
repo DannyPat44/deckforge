@@ -12,7 +12,7 @@ import os
 import re
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from deckforge_shared.decklist_text import _primary_face
@@ -490,7 +490,7 @@ def _now() -> float:
 
 
 def _iso(ts: float) -> str:
-    return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
+    return datetime.fromtimestamp(ts, UTC).isoformat(timespec="seconds")
 
 
 def _ts(iso: str) -> float:
@@ -659,7 +659,7 @@ def _archive_history(name: str) -> Path | None:
     directory = _history_dir(name)
     if not directory.is_dir():
         return None
-    stamp = datetime.fromtimestamp(_now(), timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.fromtimestamp(_now(), UTC).strftime("%Y%m%dT%H%M%S%fZ")
     target = directory.with_name(directory.name + DELETED_MARK + stamp)
     directory.rename(target)
     return target
