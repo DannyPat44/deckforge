@@ -38,7 +38,7 @@ button.danger {
 button.primary {
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 
 button.secondary {
@@ -50,7 +50,7 @@ button.secondary {
 button.danger {
   border: 1px solid var(--danger);
   background: var(--danger);
-  color: white;
+  color: var(--on-accent);
 }
 
 button.primary:hover:not(:disabled),
@@ -215,7 +215,7 @@ button.secondary:hover:not(:disabled) {
   right: 8px;
   padding: 3px 5px;
   border-radius: 999px;
-  background: rgb(18 18 22 / 70%);
+  background: rgb(30 20 12 / 70%);
 }
 
 .deck-tile-body {
@@ -1138,7 +1138,7 @@ button.secondary:hover:not(:disabled) {
   margin: 8px auto 0;
   padding: 3px 12px;
   border-radius: 999px;
-  background: #16131c;
+  background: var(--night);
   color: #fff;
   font-size: 15px;
   font-weight: 600;
@@ -1195,8 +1195,8 @@ button.secondary:hover:not(:disabled) {
   isolation: isolate;
   overflow: hidden;
   margin: -24px calc(50% - 50vw) 20px;
-  background: #121216;
-  color: #d1d1d6;
+  background: var(--night);
+  color: #e8dcc8;
 }
 
 .deck-hero-art {
@@ -1222,8 +1222,8 @@ button.secondary:hover:not(:disabled) {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(to top, rgb(18 18 22 / 90%), transparent 65%),
-    linear-gradient(to right, rgb(18 18 22 / 75%), transparent 60%);
+    linear-gradient(to top, rgb(30 20 12 / 90%), transparent 65%),
+    linear-gradient(to right, rgb(30 20 12 / 75%), transparent 60%);
 }
 
 .deck-hero-content {
@@ -1298,15 +1298,15 @@ button.secondary:hover:not(:disabled) {
   padding: 0 14px;
   border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 8px;
-  background: rgb(18 18 22 / 65%);
+  background: rgb(30 20 12 / 65%);
   backdrop-filter: blur(8px);
-  color: #f3f4f6;
+  color: #f4ede1;
   font-size: 14px;
   transition: background 0.15s;
 }
 
 .deck-hero-actions button:hover:not(:disabled) {
-  background: rgb(60 60 70 / 75%);
+  background: rgb(70 52 38 / 75%);
 }
 
 .deck-hero .built-toggle {
@@ -1314,15 +1314,15 @@ button.secondary:hover:not(:disabled) {
   padding: 0 12px;
   border: 1px dashed rgb(255 255 255 / 35%);
   border-radius: 999px;
-  background: rgb(18 18 22 / 55%);
+  background: rgb(30 20 12 / 55%);
   color: inherit;
   font-size: 13px;
 }
 
 .deck-hero .built-toggle.active {
-  border: 1px solid rgb(167 139 250 / 40%);
-  background: rgb(76 52 140 / 75%);
-  color: #ddd2ff;
+  border: 1px solid rgb(224 176 92 / 45%);
+  background: rgb(138 82 38 / 80%);
+  color: #f6e3be;
 }
 
 .deck-view-controls {

@@ -1,12 +1,15 @@
+/* Taken from the logo: parchment, leather, bronze and gold. */
 :root {
-  --text: #3f3d45;
-  --text-h: #08060d;
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --border: #e5e4e7;
-  --accent: #7c3aed;
-  --accent-bg: rgba(124, 58, 237, 0.1);
-  --danger: #dc2626;
+  --text: #4a3b2e;
+  --text-h: #2b1a0e;
+  --bg: #f7f1e6;
+  --surface: #fffcf6;
+  --border: #e4d8c4;
+  --accent: #8a5226;
+  --on-accent: #ffffff;
+  --accent-bg: rgba(183, 121, 58, 0.16);
+  --danger: #b42318;
+  --night: #1e140c;
 
   --sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
   --display: 'Space Grotesk Variable', var(--sans);
@@ -19,14 +22,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #d1d1d6;
-    --text-h: #f3f4f6;
-    --bg: #121216;
-    --surface: #1b1b21;
-    --border: #2e2e36;
-    --accent: #a78bfa;
-    --accent-bg: rgba(167, 139, 250, 0.15);
-    --danger: #f87171;
+    --text: #d9cbb6;
+    --text-h: #f4ede1;
+    --bg: #17110c;
+    --surface: #221912;
+    --border: #3a2c20;
+    --accent: #e0b05c;
+    --on-accent: #2b1a0e;
+    --accent-bg: rgba(224, 176, 92, 0.14);
+    --danger: #f28b7a;
   }
 }
 
