@@ -3,9 +3,9 @@
 MCP_PY := deckforge_mcp/venv/bin/python3
 WEB_PY := deckforge_web/backend/venv/bin/python3
 
-.PHONY: check lint types test
+.PHONY: check lint types test e2e
 
-check: lint types test
+check: lint types test e2e
 
 lint:
 	uvx ruff check .
@@ -16,3 +16,7 @@ types:
 
 test:
 	bash tests/run.sh -q
+
+# Clicks through the real GUI in Chromium against a throwaway data folder.
+e2e:
+	cd deckforge_web/frontend && npx playwright test
