@@ -89,11 +89,19 @@ class DeckSummary(BaseModel):
     assembled: bool = False
     context_issues: list[str] = []
     revision: str | None = None
+    commanders: list[str] = []
+    # The first commander's, for the deck list's cover art.
+    commander_scryfall_id: str | None = None
+    color_identity: list[str] = []
+    open_swaps: int = 0
+    updated_at: str | None = None
+    bracket: int | None = None
 
 
 class DeckCreateIn(BaseModel):
     name: str
     theme: str | None = ""
+    commander: str | None = None
 
 
 class DeckSaveIn(BaseModel):

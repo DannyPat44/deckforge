@@ -42,8 +42,8 @@ export function listDecks(): Promise<DeckSummary[]> {
   return request('/decks')
 }
 
-export function createDeck(name: string, theme = ''): Promise<Deck> {
-  return request('/decks', { method: 'POST', body: JSON.stringify({ name, theme }) })
+export function createDeck(name: string, commander: string | null = null): Promise<Deck> {
+  return request('/decks', { method: 'POST', body: JSON.stringify({ name, commander }) })
 }
 
 export function getDeck(name: string): Promise<Deck> {
@@ -121,10 +121,10 @@ export function refreshDeck(name: string): Promise<Deck> {
   return request(`/decks/${encodeURIComponent(name)}/refresh`, { method: 'POST' })
 }
 
-export async function searchCards(q: string, limit = 15): Promise<Card[]> {
+export async function searchCards(q: string, limit = 15, commanders = false): Promise<Card[]> {
   if (!q.trim()) return []
   const data = await request<{ cards: Card[] }>(
-    `/cards/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+    `/cards/search?q=${encodeURIComponent(q)}&limit=${limit}${commanders ? '&commanders=true' : ''}`,
   )
   return data.cards
 }

@@ -429,3 +429,72 @@ def test_wishlist_routes_cut_and_restore(store, no_card_lookups):
     with pytest.raises(HTTPException) as missing:
         friends.get_wishlist("friend_nobody")
     assert missing.value.status_code == 404
+
+
+def test_list_decks_summarizes_commander_colors_swaps_and_context(store, monkeypatch):
+    store._save_deck_raw("D", {
+        "name": "D", "main": [{"name": "Boss", "qty": 1}, {"name": "Pal", "qty": 1}], "side": [],
+        "theme": "WINCONS:\n1. nothing", "commander": ["Boss", "Pal"],
+        "swaps": [
+            {"out": "A", "in": "B", "reason": "r", "status": "proposed"},
+            {"out": "C", "in": None, "reason": "r", "status": "rejected"},
+        ],
+    })
+    cards = {
+        "boss": {"name": "Boss", "scryfall_id": "boss-id", "color_identity": ["G", "B"]},
+        "pal": {"name": "Pal", "scryfall_id": "pal-id", "color_identity": ["W"]},
+    }
+    monkeypatch.setattr(routes.cache, "get_cards_bulk", lambda names: cards)
+
+    (summary,) = routes.list_decks()
+
+    assert summary.commanders == ["Boss", "Pal"]
+    assert summary.commander_scryfall_id == "boss-id"
+    assert summary.color_identity == ["W", "B", "G"]
+    assert summary.open_swaps == 1
+    assert "Start with a one-sentence summary." in summary.context_issues
+    assert summary.updated_at is not None
+
+
+def test_list_decks_looks_up_every_commander_in_one_batch(store, monkeypatch):
+    for name, commander in (("A", "Boss"), ("B", None)):
+        store._save_deck_raw(name, {"name": name, "main": [], "side": [], "commander": commander})
+    calls = []
+    monkeypatch.setattr(routes.cache, "get_cards_bulk", lambda names: calls.append(names) or {})
+
+    a, b = routes.list_decks()
+
+    assert calls == [["Boss"]]
+    assert (a.commanders, a.commander_scryfall_id, a.color_identity) == (["Boss"], None, [])
+    assert b.commanders == []
+
+
+def test_create_deck_with_a_commander_puts_it_in_the_deck(store, no_card_lookups):
+    from app.schemas import DeckCreateIn
+
+    routes.create_deck(DeckCreateIn(name="New", commander="Boss"))
+
+    saved = store._load_deck_raw("New")
+    assert saved["commander"] == "Boss"
+    assert saved["main"] == [{"name": "Boss", "qty": 1, "tags": []}]
+
+
+def test_card_search_can_ask_for_commanders_only(monkeypatch):
+    from app.routers import cards as card_routes
+
+    seen = []
+    monkeypatch.setattr(card_routes.cache, "search_cards",
+                        lambda q, limit, scryfall_filter="": seen.append(scryfall_filter) or [])
+    card_routes.search_cards("sm", commanders=True)
+    card_routes.search_cards("sm")
+    assert seen == ["is:commander", ""]
+
+
+def test_list_decks_reports_the_bracket_the_context_states(store, no_card_lookups):
+    store._save_deck_raw("Stated", {"name": "Stated", "main": [], "side": [],
+                                    "theme": "Mono-red.\n\nLIMITS:\n- Bracket 3, at most 3 Game Changers."})
+    store._save_deck_raw("Unstated", {"name": "Unstated", "main": [], "side": [], "theme": "Mono-red."})
+
+    stated, unstated = routes.list_decks()
+
+    assert (stated.bracket, unstated.bracket) == (3, None)
