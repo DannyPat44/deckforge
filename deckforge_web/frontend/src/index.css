@@ -8,7 +8,8 @@
   --accent-bg: rgba(124, 58, 237, 0.1);
   --danger: #dc2626;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Space Grotesk Variable', var(--sans);
   font: 16px/145% var(--sans);
   color-scheme: light dark;
   color: var(--text);
@@ -46,6 +47,7 @@ h1,
 h2,
 h3 {
   color: var(--text-h);
+  font-family: var(--display);
   font-weight: 600;
   margin: 0;
 }
