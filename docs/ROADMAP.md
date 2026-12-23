@@ -61,6 +61,18 @@ Each phase leaves the app working.
    feed the deck context, the game companion's win rates, and swap
    proposals ("this cut lost N% of simulated games").
 
+   A quick first step needs no Forge install: Moxgate's
+   [Challenge Links](https://www.moxgate.com/developer/challenge-link/)
+   (spec v1.2) open a deck in the browser for a rules-enforced game against
+   Forge's AI or a friend, with no account or API key. The deck goes in the
+   URL as text (`dt`) or zlib plus base64url (`d`), up to 16 KB.
+   `GET /api/play/result?t=<ticket>` returns the signed outcome, reason and
+   turn (60 polls a minute per IP, 20 results kept per ticket for 30 days),
+   which could feed the game log. Moxgate has no REST API yet (planned),
+   no analysis endpoints, and runs a game only when someone plays it in a
+   browser, so automated simulation still means running Forge ourselves.
+   Read its terms before relying on it; they could not be fetched.
+
 ## Open questions
 
 - **How to use Forge.** Forge is GPLv3 and this repository has no license
