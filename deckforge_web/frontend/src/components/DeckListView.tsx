@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { DeckSummary, Friend } from '../types'
 import {
@@ -18,6 +18,7 @@ export default function DeckListView() {
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [showImport, setShowImport] = useState(false)
+  const nameInput = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
 
   const load = () => {
@@ -34,7 +35,11 @@ export default function DeckListView() {
   }, [])
 
   const handleCreate = async () => {
-    if (!newName.trim()) return
+    if (!newName.trim()) {
+      setError('Name the deck first.')
+      nameInput.current?.focus()
+      return
+    }
     try {
       await createDeck(newName.trim())
       setNewName('')
@@ -67,8 +72,12 @@ export default function DeckListView() {
 
       <div className="new-deck-form">
         <input
+          ref={nameInput}
           value={newName}
-          onChange={(e) => setNewName(e.target.value)}
+          onChange={(e) => {
+            setNewName(e.target.value)
+            setError(null)
+          }}
           onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
           placeholder="New deck name…"
         />
@@ -109,6 +118,7 @@ export default function DeckListView() {
               </span>
               <button
                 className="card-remove"
+                aria-label={`Delete ${d.name}`}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleDelete(d.name)
