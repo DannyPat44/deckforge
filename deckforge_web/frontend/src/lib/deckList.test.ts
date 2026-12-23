@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { DeckSummary } from '../types.ts'
-import { bracketsInUse, deckFlags, editedAgo, filterDecks, sortDecks } from './deckList.ts'
+import { bracketsInUse, deckFlags, editedAgo, filterDecks, isStillBuilding, sortDecks } from './deckList.ts'
 
 const deck = (fields: Partial<DeckSummary>): DeckSummary => ({
   name: 'Deck',
   theme: '',
   main_count: 100,
   side_count: 0,
-  assembled: false,
+  assembled: true,
   context_issues: [],
   revision: null,
   commanders: ['Boss'],
@@ -47,6 +47,19 @@ test('the bracket choices are the brackets in use, lowest first', () => {
   assert.deepEqual(bracketsInUse(decks), [2, 3])
 })
 
+test('a deck is still being built while it is short of 100 cards or not built in paper', () => {
+  assert.equal(isStillBuilding(deck({})), false)
+  assert.equal(isStillBuilding(deck({ main_count: 99 })), true)
+  assert.equal(isStillBuilding(deck({ assembled: false })), true)
+  assert.equal(isStillBuilding(deck({ commanders: [], main_count: 60 })), false)
+})
+
+test('the still-building filter keeps only those decks', () => {
+  const decks = [deck({ name: 'Done' }), deck({ name: 'Short', main_count: 87 }), deck({ name: 'Loose', assembled: false })]
+  assert.deepEqual(filterDecks(decks, { stillBuilding: true }).map((d) => d.name), ['Short', 'Loose'])
+  assert.equal(filterDecks(decks, { stillBuilding: false }).length, 3)
+})
+
 test('recent sort puts the last edited deck first and undated decks last', () => {
   const decks = [
     deck({ name: 'Old', updated_at: '2026-12-01T00:00:00+00:00' }),
@@ -67,6 +80,7 @@ test('flags call out swaps to review, a stale context and a short deck', () => {
     deckFlags(deck({ open_swaps: 2, context_issues: ['x'], main_count: 87 })),
     ['2 swaps to review', 'Context needs update', '87 / 100 cards'],
   )
+  assert.deepEqual(deckFlags(deck({ assembled: false })), ['Not built in paper'])
   assert.deepEqual(deckFlags(deck({ open_swaps: 1 })), ['1 swap to review'])
 })
 

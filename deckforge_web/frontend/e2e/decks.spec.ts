@@ -140,3 +140,16 @@ test('friends to borrow from sit above the deck list', async ({ page }) => {
   const decksTop = (await page.getByRole('heading', { name: /Your decks/ }).boundingBox())!.y
   expect(friendTop).toBeLessThan(decksTop)
 })
+
+test('Still building shows decks that are short or not built in paper', async ({ page }) => {
+  const short = { ...summary('Short', null), commanders: ['Boss'], main_count: 99 }
+  const loose = { ...summary('Loose', null), assembled: false }
+  await page.route('**/api/decks', (route) => route.fulfill({ json: [summary('Done', null), short, loose] }))
+  await page.goto('/')
+
+  await page.getByRole('button', { name: 'Still building 2' }).click()
+
+  await expect(page.locator('.deck-tile')).toHaveCount(2)
+  await expect(deckTile(page, 'Short')).toContainText('99 / 100 cards')
+  await expect(deckTile(page, 'Loose')).toContainText('Not built in paper')
+})

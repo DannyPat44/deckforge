@@ -15,19 +15,30 @@ export interface DeckFilter {
   query?: string
   colors?: string[]
   bracket?: BracketFilter
+  stillBuilding?: boolean
 }
 
 export function filterDecks(
   decks: DeckSummary[],
-  { query = '', colors = [], bracket = 'any' }: DeckFilter,
+  { query = '', colors = [], bracket = 'any', stillBuilding = false }: DeckFilter,
 ): DeckSummary[] {
   const q = query.trim().toLowerCase()
   return decks.filter(
     (d) =>
       (!q || [d.name, ...d.commanders].some((text) => text.toLowerCase().includes(q))) &&
       colors.every((c) => d.color_identity.includes(c)) &&
-      (bracket === 'any' || d.bracket === (bracket === 'none' ? null : bracket)),
+      (bracket === 'any' || d.bracket === (bracket === 'none' ? null : bracket)) &&
+      (!stillBuilding || isStillBuilding(d)),
   )
+}
+
+/** Short of a full commander deck, or not yet sleeved up in paper. */
+export function isStillBuilding(deck: DeckSummary): boolean {
+  return isWrongSize(deck) || !deck.assembled
+}
+
+function isWrongSize(deck: DeckSummary): boolean {
+  return deck.commanders.length > 0 && deck.main_count !== COMMANDER_DECK_SIZE
 }
 
 export function bracketsInUse(decks: DeckSummary[]): number[] {
@@ -46,9 +57,8 @@ export function deckFlags(deck: DeckSummary): string[] {
   const flags: string[] = []
   if (deck.open_swaps) flags.push(`${deck.open_swaps} swap${deck.open_swaps === 1 ? '' : 's'} to review`)
   if (deck.context_issues.length) flags.push('Context needs update')
-  if (deck.commanders.length && deck.main_count !== COMMANDER_DECK_SIZE) {
-    flags.push(`${deck.main_count} / ${COMMANDER_DECK_SIZE} cards`)
-  }
+  if (isWrongSize(deck)) flags.push(`${deck.main_count} / ${COMMANDER_DECK_SIZE} cards`)
+  if (!deck.assembled) flags.push('Not built in paper')
   return flags
 }
 

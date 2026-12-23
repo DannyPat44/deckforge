@@ -10,7 +10,15 @@ import {
   listDecks,
   listFriends,
 } from '../api/client'
-import { bracketsInUse, COLORS, filterDecks, sortDecks, type BracketFilter, type DeckSort } from '../lib/deckList'
+import {
+  bracketsInUse,
+  COLORS,
+  filterDecks,
+  isStillBuilding,
+  sortDecks,
+  type BracketFilter,
+  type DeckSort,
+} from '../lib/deckList'
 import { usePersistedChoice } from '../lib/usePersistedChoice'
 import DeckTile from './DeckTile'
 import ImportModal from './ImportModal'
@@ -32,6 +40,7 @@ export default function DeckListView() {
   const [query, setQuery] = useState('')
   const [colors, setColors] = useState<string[]>([])
   const [bracket, setBracket] = useState<BracketFilter>('any')
+  const [stillBuilding, setStillBuilding] = useState(false)
   const [sort, setSort] = usePersistedChoice<DeckSort>('deckforge.deckSort', ['recent', 'name'], 'recent')
   const navigate = useNavigate()
 
@@ -59,9 +68,10 @@ export default function DeckListView() {
   }, [])
 
   const shown = useMemo(
-    () => (decks ? sortDecks(filterDecks(decks, { query, colors, bracket }), sort) : []),
-    [decks, query, colors, bracket, sort],
+    () => (decks ? sortDecks(filterDecks(decks, { query, colors, bracket, stillBuilding }), sort) : []),
+    [decks, query, colors, bracket, stillBuilding, sort],
   )
+  const buildingCount = useMemo(() => (decks ?? []).filter(isStillBuilding).length, [decks])
   const brackets = useMemo(() => bracketsInUse(decks ?? []), [decks])
   const openDeck = (name: string) => navigate(`/decks/${encodeURIComponent(name)}`)
   const toggleColor = (c: string) => setColors((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))
@@ -165,6 +175,15 @@ export default function DeckListView() {
                 </div>
               </>
             )}
+            {(buildingCount > 0 || stillBuilding) && (
+              <button
+                className="filter-toggle"
+                aria-pressed={stillBuilding}
+                onClick={() => setStillBuilding(!stillBuilding)}
+              >
+                Still building <span className="count">{buildingCount}</span>
+              </button>
+            )}
             {brackets.length > 0 && (
               <select
                 value={String(bracket)}
@@ -198,6 +217,7 @@ export default function DeckListView() {
                   setQuery('')
                   setColors([])
                   setBracket('any')
+                  setStillBuilding(false)
                 }}
               >
                 Clear filters
