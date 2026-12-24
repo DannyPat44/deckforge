@@ -93,15 +93,17 @@ export type GroupMode = (typeof GROUP_MODES)[number]
  * Groups by tag rather than card type. A card with multiple tags appears in
  * each of its tag groups (so e.g. a card tagged "removal, wincon" shows up
  * whether you're reviewing removal or wincons) — untagged cards land in a
- * single "Untagged" bucket.
+ * single "Untagged" bucket. The commander is never tagged, so it is left out.
  */
 export function groupByTag(
   lines: DeckLine[],
   sortMode: SortMode,
   hiddenTags: readonly string[],
+  commanderName?: string | null,
 ): [string, DeckLine[]][] {
   const groups = new Map<string, DeckLine[]>()
   for (const line of lines) {
+    if (commanderName && line.name === commanderName) continue
     for (const tag of tagGroups(line, hiddenTags)) {
       if (!groups.has(tag)) groups.set(tag, [])
       groups.get(tag)!.push(line)
