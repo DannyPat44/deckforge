@@ -40,7 +40,7 @@ export default function DeckColumn({
 }: Props) {
   const total = lines.reduce((sum, l) => sum + l.qty, 0)
   const groups =
-    groupMode === 'tag' ? groupByTag(lines, sortMode, hiddenTags) : groupByCategory(lines, sortMode, commander)
+    groupMode === 'tag' ? groupByTag(lines, sortMode, hiddenTags, commander) : groupByCategory(lines, sortMode, commander)
   const moveLabel = board === 'main' ? 'Move to Considering' : 'Move to Mainboard'
 
   return (

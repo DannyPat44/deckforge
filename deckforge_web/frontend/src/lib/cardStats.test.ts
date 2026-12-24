@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Card } from '../types.ts'
-import { categorize, isRoom } from './cardStats.ts'
+import type { Card, DeckLine } from '../types.ts'
+import { categorize, groupByTag, isRoom } from './cardStats.ts'
 
 test('rooms are told apart by their type', () => {
   const card = (type_line: string | null) => ({ type_line }) as Card
@@ -24,4 +24,17 @@ test('artifact and enchantment lands go under Land', () => {
   assert.equal(category('Artifact Land'), 'Land')
   assert.equal(category('Enchantment Land — Urza’s Saga'), 'Land')
   assert.equal(category('Land Creature — Forest Dryad'), 'Creature')
+})
+
+test('grouping by tag leaves the commander out', () => {
+  const line = (name: string, tags: string[]) => ({ name, qty: 1, tags, card: { type_line: 'Creature' } }) as DeckLine
+  const lines = [line('Elesh Norn', []), line('Ephemerate', ['amplifier']), line('Plains', [])]
+  const groups = groupByTag(lines, 'name', [], 'Elesh Norn')
+  assert.deepEqual(
+    groups.map(([tag, ls]) => [tag, ls.map((l) => l.name)]),
+    [
+      ['amplifier', ['Ephemerate']],
+      ['Untagged', ['Plains']],
+    ],
+  )
 })
