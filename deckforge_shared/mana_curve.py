@@ -146,6 +146,8 @@ def curve_stats(deck: dict, cards: dict[str, dict]) -> dict | None:
     symbols: dict[str, int] = defaultdict(int)
     sources: dict[str, int] = defaultdict(int)
     by_tag: dict[str, list[float]] = defaultdict(list)
+    by_group: dict[str, list[float]] = defaultdict(list)
+    groups = deck.get("tag_groups") or {}
     values: list[float] = []
     not_counted: list[str] = []
     land_cards: list[dict] = []
@@ -180,8 +182,12 @@ def curve_stats(deck: dict, cards: dict[str, dict]) -> dict | None:
         buckets[min(int(value), TOP_BUCKET)][kind] += qty
         for color in re.findall(r"[WUBRG]", card.get("mana_cost") or ""):
             symbols[color] += qty
-        for tag in set(line.get("tags") or []) - SWAP_TAGS:
+        tags = set(line.get("tags") or []) - SWAP_TAGS
+        for tag in tags:
             by_tag[tag] += [value] * qty
+        for group, members in groups.items():
+            if tags & set(members):
+                by_group[group] += [value] * qty
         if is_commander:
             n = int(value)
             goals[n] = f"{n} mana on turn {n} (for {_primary_face(name)})"
@@ -221,6 +227,7 @@ def curve_stats(deck: dict, cards: dict[str, dict]) -> dict | None:
         },
         "colors": {c: {"symbols": symbols[c], "sources": sources[c] + sources["any"]} for c in "WUBRG" if symbols[c]},
         "average_by_tag": {t: round(sum(v) / len(v), 2) for t, v in sorted(by_tag.items())},
+        "average_by_tag_group": {g: round(sum(v) / len(v), 2) for g, v in by_group.items()},
         "odds": odds,
         "not_counted": not_counted,
     }

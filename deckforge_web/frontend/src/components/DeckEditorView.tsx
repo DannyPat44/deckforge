@@ -235,7 +235,7 @@ export default function DeckEditorView() {
         />
       )}
 
-      <DeckAnalysis mainboard={deck.main} stats={curve} />
+      <DeckAnalysis mainboard={deck.main} stats={curve} tagGroups={deck.tag_groups} />
 
       <div className="deck-columns">
         <div className="deck-view-controls">

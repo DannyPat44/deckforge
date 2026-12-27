@@ -1,12 +1,13 @@
 import type { CurveStats, DeckLine, LandOdds } from '../types'
-import { COLOR_META, colorBreakdown } from '../lib/cardStats'
+import { COLOR_META, colorBreakdown, costByTagGroup } from '../lib/cardStats'
 
 interface Props {
   mainboard: DeckLine[]
   stats: CurveStats | null
+  tagGroups: Readonly<Record<string, readonly string[]>>
 }
 
-export default function DeckAnalysis({ mainboard, stats }: Props) {
+export default function DeckAnalysis({ mainboard, stats, tagGroups }: Props) {
   const colors = colorBreakdown(mainboard)
   const totalColor = colors.reduce((sum, c) => sum + c.count, 0) || 1
 
@@ -27,7 +28,7 @@ export default function DeckAnalysis({ mainboard, stats }: Props) {
         )}
       </div>
 
-      {stats && <CurveDetails stats={stats} />}
+      {stats && <CurveDetails stats={stats} tagGroups={tagGroups} />}
 
       <div className="stats-block">
         <h4>Colors</h4>
@@ -92,11 +93,11 @@ function CurveChart({ stats }: { stats: CurveStats }) {
   )
 }
 
-function CurveDetails({ stats }: { stats: CurveStats }) {
+function CurveDetails({ stats, tagGroups }: { stats: CurveStats; tagGroups: Props['tagGroups'] }) {
   const modal = stats.modal_lands
   const later = stats.becomes_land
   const { always, sometimes } = stats.tapped_lands
-  const tags = Object.entries(stats.average_by_tag).sort((a, b) => a[1] - b[1])
+  const tagCosts = costByTagGroup(stats.average_by_tag, stats.average_by_tag_group, tagGroups)
   return (
     <>
       <div className="stats-block">
@@ -136,10 +137,19 @@ function CurveDetails({ stats }: { stats: CurveStats }) {
           <p className="land-note">Ranges run from lands only to also playing those cards as lands.</p>
         )}
       </div>
-      {tags.length > 0 && (
+      {tagCosts.length > 0 && (
         <div className="stats-block">
           <h4>Average cost by tag</h4>
-          <StatRows rows={tags.map(([tag, value]) => [tag, value.toFixed(1)])} />
+          {tagCosts.map((section) => (
+            <div className="tag-cost-section" key={section.group ?? ''}>
+              {section.group && (
+                <h5 className="tag-cost-group">
+                  {section.group} <span>{section.average?.toFixed(1)}</span>
+                </h5>
+              )}
+              <StatRows rows={section.tags.map(([tag, value]) => [tag, value.toFixed(1)])} />
+            </div>
+          ))}
         </div>
       )}
     </>

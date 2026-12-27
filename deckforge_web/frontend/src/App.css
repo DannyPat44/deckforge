@@ -1195,6 +1195,17 @@
   font-weight: 400;
 }
 
+.tag-cost-group {
+  display: flex;
+  justify-content: space-between;
+  text-transform: capitalize;
+  color: var(--accent);
+}
+
+.tag-cost-section + .tag-cost-section {
+  margin-top: 8px;
+}
+
 /* Stats sidebar */
 .deck-analysis {
   display: grid;
