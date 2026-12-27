@@ -12,7 +12,7 @@ import os
 import re
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from deckforge_shared.decklist_text import _primary_face
@@ -57,8 +57,9 @@ def _save_deck_raw(
     name: str, deck: dict, source: str = "unknown", label: str | None = None, restored_from: int | None = None
 ) -> None:
     """
-    Writes a deck. "swaps" is kept from the saved copy unless the deck brings
-    its own, so imports and card edits that don't know about it can't drop it.
+    Writes a deck. "swaps" and "tag_groups" are kept from the saved copy unless
+    the deck brings its own, so imports and card edits that don't know about
+    them can't drop them.
 
     Every write is also recorded in the deck's version history (see
     "Version history" below). `source` says who wrote it ("web", "claude",
@@ -67,12 +68,15 @@ def _save_deck_raw(
     history under one version per keystroke.
     """
     deck.setdefault("name", name)
-    if "swaps" not in deck and _deck_path(name).exists():
-        saved = _load_deck_raw(name).get("swaps")
-        if saved:
-            deck["swaps"] = saved
-    elif not deck.get("swaps"):
-        deck.pop("swaps", None)
+    for kept in ("swaps", "tag_groups"):
+        if kept not in deck and _deck_path(name).exists():
+            saved = _load_deck_raw(name).get(kept)
+            if saved:
+                deck[kept] = saved
+        elif not deck.get(kept):
+            deck.pop(kept, None)
+    if "tag_groups" in deck:
+        deck["tag_groups"] = normalize_tag_groups(deck["tag_groups"])
     for board in ("main", "side"):
         for card in deck.get(board) or []:
             if "tags" in card:
@@ -84,6 +88,26 @@ def _save_deck_raw(
         _record_version(name, json.loads(path.read_text()), "before-history")
     path.write_text(json.dumps(deck, indent=2))
     _record_version(name, deck, source, label, restored_from)
+
+
+def normalize_tag_groups(groups: object) -> dict[str, list[str]]:
+    """
+    Cleans a deck's {group: [tag, ...]} map the way card tags are cleaned.
+    A tag is filed under the first group that names it, and empty groups go.
+    """
+    if not isinstance(groups, dict) or not all(
+        isinstance(tags, list) and all(isinstance(t, str) for t in tags) for tags in groups.values()
+    ):
+        raise ValueError(f"tag_groups must map each group name to a list of tag names, got {groups!r}")
+    out: dict[str, list[str]] = {}
+    filed: set[str] = set()
+    for group, tags in groups.items():
+        fresh = [t for t in _normalize_tags(tags) if t not in filed]
+        name = str(group).strip().lower()
+        if name and fresh:
+            out.setdefault(name, []).extend(fresh)
+            filed.update(fresh)
+    return out
 
 
 def _normalize_tags(tags: list | None) -> list[str]:
@@ -490,7 +514,7 @@ def _now() -> float:
 
 
 def _iso(ts: float) -> str:
-    return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
+    return datetime.fromtimestamp(ts, UTC).isoformat(timespec="seconds")
 
 
 def _ts(iso: str) -> float:
@@ -659,7 +683,7 @@ def _archive_history(name: str) -> Path | None:
     directory = _history_dir(name)
     if not directory.is_dir():
         return None
-    stamp = datetime.fromtimestamp(_now(), timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.fromtimestamp(_now(), UTC).strftime("%Y%m%dT%H%M%S%fZ")
     target = directory.with_name(directory.name + DELETED_MARK + stamp)
     directory.rename(target)
     return target

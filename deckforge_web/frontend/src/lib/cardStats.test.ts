@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Card } from '../types.ts'
-import { categorize, isRoom } from './cardStats.ts'
+import type { Card, DeckLine } from '../types.ts'
+import { categorize, isRoom, sectionByTagGroup } from './cardStats.ts'
 
 test('rooms are told apart by their type', () => {
   const card = (type_line: string | null) => ({ type_line }) as Card
@@ -24,4 +24,31 @@ test('artifact and enchantment lands go under Land', () => {
   assert.equal(category('Artifact Land'), 'Land')
   assert.equal(category('Enchantment Land — Urza’s Saga'), 'Land')
   assert.equal(category('Land Creature — Forest Dryad'), 'Creature')
+})
+
+const line = (name: string, qty = 1): DeckLine => ({ name, qty })
+
+test('tags are filed under their groups in the order the groups list them', () => {
+  const [angel, tithe, ring] = [line('Restoration Angel'), line('Smothering Tithe'), line('Sol Ring', 2)]
+  const byTag: [string, DeckLine[]][] = [
+    ['blink', [angel]],
+    ['card-draw', [angel]],
+    ['ramp', [tithe, ring]],
+    ['removal', [angel]],
+    ['Untagged', [line('Plains')]],
+  ]
+  const sections = sectionByTagGroup(byTag, { payoff: ['removal', 'card-draw'], amplifier: ['blink'] })
+  assert.deepEqual(
+    sections.map((s) => [s.group, s.count, s.tags.map(([tag]) => tag)]),
+    [
+      ['payoff', 1, ['removal', 'card-draw']],
+      ['amplifier', 1, ['blink']],
+      [null, 4, ['ramp', 'Untagged']],
+    ],
+  )
+})
+
+test('a deck without tag groups keeps one flat list of tags', () => {
+  const byTag: [string, DeckLine[]][] = [['ramp', [line('Sol Ring')]]]
+  assert.deepEqual(sectionByTagGroup(byTag, {}), [{ group: null, count: 1, tags: byTag }])
 })

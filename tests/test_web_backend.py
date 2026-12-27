@@ -429,3 +429,20 @@ def test_wishlist_routes_cut_and_restore(store, no_card_lookups):
     with pytest.raises(HTTPException) as missing:
         friends.get_wishlist("friend_nobody")
     assert missing.value.status_code == 404
+
+
+# ==========================================================================
+# tag groups
+# ==========================================================================
+def test_tag_groups_reach_the_editor_and_survive_its_autosave(store, helpers, no_card_lookups):
+    groups = {"amplifier": ["blink"], "payoff": ["removal"]}
+    store._save_deck_raw("D", {"name": "D", "main": [{"name": "A", "qty": 1}], "side": [], "tag_groups": groups})
+    assert routes.get_deck("D").tag_groups == groups
+    save_deck("D", save_in(main=[{"name": "A", "qty": 1, "tags": ["blink"]}]))
+    assert helpers.read_deck("D")["tag_groups"] == groups
+
+
+def test_the_editor_can_replace_tag_groups(store, helpers, no_card_lookups):
+    store._save_deck_raw("D", {"name": "D", "main": [], "side": [], "tag_groups": {"a": ["x"]}})
+    save_deck("D", save_in(tag_groups={"Payoff": ["Removal"]}))
+    assert helpers.read_deck("D")["tag_groups"] == {"payoff": ["removal"]}

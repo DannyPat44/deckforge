@@ -1115,6 +1115,7 @@ def deck_save(
     theme: str | None = None,
     commander: str | list | None = None,
     assembled: bool | None = None,
+    tag_groups: dict | None = None,
     allow_invalid_context: bool = False,
 ) -> dict:
     """
@@ -1137,6 +1138,11 @@ def deck_save(
     OUT KEEPS the saved value, so a tags-only save never silently unbuilds
     a deck. Pass False to mark it taken apart again (which, like a deck that
     was never marked, simply carries no "assembled" field).
+
+    tag_groups files the deck's tags under a few headings, which the
+    editor's tag view shows as sections: {"amplifier": ["blink"], "payoff":
+    ["removal", "card-draw"]}. Leaving it out keeps the saved groups; pass {}
+    to clear them. A tag goes under one group; tags in none are listed last.
 
     theme is the deck's context. A new or changed one must follow the deck
     context format (one-sentence summary, then optional WINCONS, COMBOS,
@@ -1175,6 +1181,8 @@ def deck_save(
         # Not supplied -- carry the saved value over untouched, same as
         # commander, so a tags-only save can't quietly unbuild a deck.
         deck["assembled"] = existing["assembled"]
+    if tag_groups is not None:
+        deck["tag_groups"] = tag_groups
     if deck["theme"] != existing.get("theme", "") and not allow_invalid_context:
         issues = check_deck(deck)
         if issues:
@@ -1185,6 +1193,7 @@ def deck_save(
         "main_count": sum(c["qty"] for c in deck["main"]),
         "commander": deck.get("commander"),
         "assembled": bool(deck.get("assembled")),
+        "tag_groups": deck.get("tag_groups", {}),
         **_context_report(deck),
     }
 

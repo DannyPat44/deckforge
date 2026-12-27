@@ -114,6 +114,39 @@ export function groupByTag(
   return tagNames.map((tag) => [tag, sortLines(groups.get(tag)!, sortMode)])
 }
 
+/** A heading in the tag view: a deck's tag group, or null for tags in no group. */
+export interface TagSection {
+  group: string | null
+  count: number
+  tags: [string, DeckLine[]][]
+}
+
+/**
+ * Files groupByTag's output under the deck's tag groups, in the order the
+ * groups and their tags are listed. Tags in no group come last, unheaded.
+ * A card under several tags of one group counts once toward its total.
+ */
+export function sectionByTagGroup(
+  byTag: [string, DeckLine[]][],
+  tagGroups: Readonly<Record<string, readonly string[]>>,
+): TagSection[] {
+  const lookup = new Map(byTag)
+  const filed = new Set<string>()
+  const section = (group: string | null, tags: [string, DeckLine[]][]): TagSection => {
+    const cards = new Map(tags.flatMap(([, lines]) => lines.map((l) => [l.name, l.qty] as const)))
+    return { group, count: [...cards.values()].reduce((a, b) => a + b, 0), tags }
+  }
+  const sections: TagSection[] = []
+  for (const [group, tags] of Object.entries(tagGroups)) {
+    const present = tags.filter((t) => lookup.has(t)).map((t): [string, DeckLine[]] => [t, lookup.get(t)!])
+    present.forEach(([t]) => filed.add(t))
+    if (present.length > 0) sections.push(section(group, present))
+  }
+  const rest = byTag.filter(([t]) => !filed.has(t))
+  if (rest.length > 0) sections.push(section(null, rest))
+  return sections
+}
+
 export interface ColorBucket {
   label: string
   color: string

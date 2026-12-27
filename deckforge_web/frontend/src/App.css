@@ -1172,6 +1172,25 @@
   border-bottom: 1px solid var(--border);
 }
 
+.card-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-section + .card-section {
+  margin-top: 8px;
+}
+
+.card-section-header {
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--accent);
+  padding-bottom: 3px;
+  border-bottom: 2px solid var(--border);
+}
+
 .card-group-count {
   font-weight: 400;
 }
