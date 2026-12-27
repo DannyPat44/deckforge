@@ -115,11 +115,11 @@ def test_combo_cards_must_be_in_the_mainboard():
 
 
 def test_word_limit():
-    assert "350" in issue("S.\nLIMITS:\n- " + "word " * 350)
+    assert "500" in issue("S.\nLIMITS:\n- " + "word " * 500)
 
 
-def test_word_limit_leaves_room_past_300():
-    text = "S.\nLIMITS:\n- " + "word " * 320
+def test_word_limit_leaves_room_past_450():
+    text = "S.\nLIMITS:\n- " + "word " * 470
     assert not any("words; the limit" in i for i in context_issues(text, DECK))
 
 

@@ -45,6 +45,12 @@ real deckbuilding conversation:
    3, and `theme` set to the chosen direction. This way partial progress
    survives if the conversation gets interrupted.
 
+Whatever the deck, build and tune it so no way to win rests on one card:
+when cutting, check that every win route keeps a backup piece, and when
+adding, prefer cards that serve two routes or two roles (a creature that
+makes tokens as it enters is removal bait, a blocker and a payoff). These are
+standing principles; don't copy them into a deck's context.
+
 The person may have the web GUI open on the same deck while you work: your
 saves show up there, and their edits in the GUI show up in your next
 `deck_get`. Read the deck again before editing it if some time has passed.
@@ -260,7 +266,9 @@ the deck next. Read it with `deck_context` before advising on a deck
 (`deck_list` shows only its first sentence). A line earns its place only if it
 would change which cards to add, cut or play AND can't be found in the cards
 or tags. Never include card text, role counts, swap lists, ownership, prices
-or change history.
+or change history. RULES are for this deck only: advice that would hold for
+any deck, like keeping redundancy or valuing flexible cards, belongs here in
+the skill, not in a context.
 
 ```
 [Colors] [archetype]: [how it wins].
@@ -288,7 +296,7 @@ LIMITS:
 ```
 
 Only the summary is required: one sentence, 140 characters. Sections keep this
-order. Aim for 200 words; the maximum is 350. COMBOS lists every card that must be in play, and only mainboard cards.
+order. Aim for 300 words; the maximum is 500. COMBOS lists every card that must be in play, and only mainboard cards.
 SYNERGIES is for non-obvious plays and common mistakes.
 CURVE is the judgment, not the numbers: which turns are crowded or empty, what
 the commander's cost and any discounts change. Read `mana_curve` from

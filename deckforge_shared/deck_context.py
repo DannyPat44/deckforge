@@ -3,7 +3,7 @@
 import re
 
 SUMMARY_MAX = 140
-WORD_MAX = 350
+WORD_MAX = 500
 
 # Section -> (what an item must match, how to describe that), in the order the
 # sections must appear.
