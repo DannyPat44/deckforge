@@ -89,6 +89,7 @@ def _deck_out(name: str, deck: dict) -> DeckOut:
         side=_to_lines(deck.get("side", []), cards_by_key),
         context_issues=check_deck(deck),
         swaps=[Swap.model_validate(s) for s in swaps.current_swaps(deck)],
+        tag_groups=deck.get("tag_groups", {}),
         revision=deck_revision(name),
     )
 
@@ -170,6 +171,8 @@ def save_deck(name: str, payload: DeckSaveIn) -> DeckSummary:
         if issues:
             raise HTTPException(status_code=422, detail="\n".join(issues))
     _apply_assembled(deck, payload.assembled, existing)
+    if payload.tag_groups is not None:
+        deck["tag_groups"] = payload.tag_groups
     _save_deck_raw(name, deck, source="web")
     return DeckSummary(
         name=name,

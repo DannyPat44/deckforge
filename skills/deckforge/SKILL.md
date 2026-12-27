@@ -199,6 +199,15 @@ tags for you — that's the point where your judgment matters. Workflow:
 3. Call `deck_save` with the same mainboard/sideboard but each card's
    `tags` filled in, and set `theme` if it wasn't already set.
 
+File the tags under a few headings with `deck_save(tag_groups=...)`, such as
+`{"generator": ["tokens", "recursion"], "amplifier": ["blink"], "payoff":
+["payoff", "removal", "card-draw"], "support": ["protection"]}`. The editor's
+tag view shows each group as a section, in that order. Pick headings that
+follow how the deck works (for a blink deck, what makes permanents enter, what
+repeats it, what cashes it in) and propose them with the tag vocabulary in
+ideation step 3. A tag sits in one group; `swap-out` sits in none. Leaving
+`tag_groups` out keeps the saved groups, so a tags-only save needs no copy.
+
 Never use a `land` tag: the card's type already says it is a land. Leave lands
 untagged (`tags: []`) unless the person asks for a role tag on one.
 

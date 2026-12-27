@@ -78,6 +78,7 @@ class DeckOut(BaseModel):
     side: list[DeckLineOut] = []
     context_issues: list[str] = []
     swaps: list[Swap] = []
+    tag_groups: dict[str, list[str]] = {}
     revision: str | None = None
 
 
@@ -105,6 +106,8 @@ class DeckSaveIn(BaseModel):
     # deck_save tool: a client that doesn't know about this field (the deck
     # editor's autosave, say) must not unbuild a deck by omitting it.
     assembled: bool | None = None
+    # None keeps the saved groups, like assembled; {} clears them.
+    tag_groups: dict[str, list[str]] | None = None
     allow_invalid_context: bool = False
     # The revision this edit started from; a save over anything newer is refused.
     revision: str | None = None

@@ -49,6 +49,8 @@ export interface Deck {
   side: DeckLine[]
   context_issues: string[]
   swaps: Swap[]
+  // Tag-view headings: group name to the tags filed under it.
+  tag_groups: Record<string, string[]>
   // Which saved copy this is; sent back with edits so a stale one is refused.
   revision: string | null
 }

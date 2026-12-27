@@ -268,6 +268,7 @@ export default function DeckEditorView() {
           sortMode={sortMode}
           groupMode={groupMode}
           hiddenTags={hiddenTags}
+          tagGroups={deck.tag_groups}
           commander={deck.commander}
           onAdd={handleAdd}
           onQtyChange={handleQtyChange}
