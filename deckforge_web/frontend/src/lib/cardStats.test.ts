@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Card, DeckLine } from '../types.ts'
-import { categorize, isRoom, sectionByTagGroup } from './cardStats.ts'
+import { categorize, costByTagGroup, isRoom, sectionByTagGroup } from './cardStats.ts'
 
 test('rooms are told apart by their type', () => {
   const card = (type_line: string | null) => ({ type_line }) as Card
@@ -51,4 +51,17 @@ test('tags are filed under their groups in the order the groups list them', () =
 test('a deck without tag groups keeps one flat list of tags', () => {
   const byTag: [string, DeckLine[]][] = [['ramp', [line('Sol Ring')]]]
   assert.deepEqual(sectionByTagGroup(byTag, {}), [{ group: null, count: 1, tags: byTag }])
+})
+
+test('average cost by tag follows the tag groups, with ungrouped tags cheapest first', () => {
+  const byTag = { blink: 3.4, ramp: 2.1, removal: 2.9, protection: 1.8, tutor: 1 }
+  const sections = costByTagGroup(byTag, { amplifier: 3.4, generator: 2.1 }, {
+    generator: ['ramp', 'tokens'],
+    amplifier: ['blink'],
+  })
+  assert.deepEqual(sections, [
+    { group: 'generator', average: 2.1, tags: [['ramp', 2.1]] },
+    { group: 'amplifier', average: 3.4, tags: [['blink', 3.4]] },
+    { group: null, average: null, tags: [['tutor', 1], ['protection', 1.8], ['removal', 2.9]] },
+  ])
 })

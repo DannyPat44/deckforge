@@ -147,6 +147,32 @@ export function sectionByTagGroup(
   return sections
 }
 
+export interface TagCostSection {
+  group: string | null
+  average: number | null
+  tags: [string, number][]
+}
+
+/** Average cost by tag, filed under the deck's tag groups like the tag view; ungrouped tags come last, cheapest first. */
+export function costByTagGroup(
+  byTag: Readonly<Record<string, number>>,
+  byGroup: Readonly<Record<string, number>>,
+  tagGroups: Readonly<Record<string, readonly string[]>>,
+): TagCostSection[] {
+  const filed = new Set<string>()
+  const sections: TagCostSection[] = []
+  for (const [group, tags] of Object.entries(tagGroups)) {
+    const present = tags.filter((t) => t in byTag).map((t): [string, number] => [t, byTag[t]])
+    present.forEach(([t]) => filed.add(t))
+    if (present.length > 0) sections.push({ group, average: byGroup[group] ?? null, tags: present })
+  }
+  const rest = Object.entries(byTag)
+    .filter(([t]) => !filed.has(t))
+    .sort((a, b) => a[1] - b[1])
+  if (rest.length > 0) sections.push({ group: null, average: null, tags: rest })
+  return sections
+}
+
 export interface ColorBucket {
   label: string
   color: string

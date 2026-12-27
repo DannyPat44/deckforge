@@ -112,6 +112,7 @@ export interface CurveStats {
   by_mana_value: Record<string, { permanents: number; spells: number; on_curve: LandOdds | null }>
   colors: Record<string, { symbols: number; sources: number }>
   average_by_tag: Record<string, number>
+  average_by_tag_group: Record<string, number>
   odds: (LandOdds & { label: string })[]
 }
 

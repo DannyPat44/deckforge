@@ -50,8 +50,8 @@ def line(name, qty=1, *tags):
     return {"name": name, "qty": qty, "tags": list(tags)}
 
 
-def stats(*lines, commander=None):
-    found = curve_stats({"main": list(lines), "commander": commander}, CARDS)
+def stats(*lines, commander=None, tag_groups=None):
+    found = curve_stats({"main": list(lines), "commander": commander, "tag_groups": tag_groups or {}}, CARDS)
     assert found
     return found
 
@@ -90,6 +90,12 @@ def test_a_modal_spell_that_mentions_transforming_is_still_a_land():
 def test_average_by_tag():
     found = stats(line("Cantrip", 3, "draw"), line("Big", 1, "draw", "finisher"))
     assert found["average_by_tag"] == {"draw": 2.5, "finisher": 7.0}
+
+
+def test_a_tag_group_averages_each_card_once():
+    groups = {"payoff": ["draw", "finisher"], "amplifier": ["blink"]}
+    found = stats(line("Cantrip", 3, "draw"), line("Big", 1, "draw", "finisher"), tag_groups=groups)
+    assert found["average_by_tag_group"] == {"payoff": 2.5}
 
 
 def counts(found, value):
